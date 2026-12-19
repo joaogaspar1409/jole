@@ -231,7 +231,7 @@ svg.chart{width:100%;height:190px;display:block}
 .days button[aria-pressed=true]{background:var(--forest);color:#fff}
 .days button.has::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--sun)}
 .recs{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-.rec{border:0;text-align:left;width:100%;display:grid;gap:6px}
+.rcard{border:0;text-align:left;width:100%;display:grid;gap:6px}
 .pantry{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--card2);border-radius:99px;padding:4px 4px 4px 12px;font-weight:600;font-size:15px}
@@ -907,7 +907,7 @@ const SLOTS=[['c','Café da manhã'],['a','Almoço'],['l','Lanche'],['j','Jantar
 const STAPLE=['sal','azeite','oleo','alho','cebola','pimenta','oregano','cheiro verde','canela','vinagre','limao','agua'];
 const pantryNames=()=>S.despensa.map(x=>norm(x.nome));
 const hasIng=(a,P)=>STAPLE.includes(a)||P.some(p=>p.includes(a)||(p.length>=3&&a.includes(p)));
-function missing(r){const P=pantryNames();return (r.ing||[]).filter(g=>!String(g).split('/').map(norm).filter(Boolean).some(a=>hasIng(a,P)))}
+function missing(r){const P=pantryNames();return (r.ing||[]).filter(g=>!String(g).split(/\/|\s+ou\s+/i).map(norm).filter(Boolean).some(a=>hasIng(a,P)))}
 const recOf=n=>S.receitas.find(x=>x.nome===n);
 const menuOf=d=>S.cardapio.find(x=>x.id===d)||{id:d,data:d};
 function pick(slot,avoid){
@@ -938,14 +938,14 @@ $('#menu-miss').onclick=async()=>{const set=new Set();for(let i=0;i<7;i++){const
 /* banco de receitas */
 function renderRecipes(){
   const q=norm($('#rec-q').value);const L=S.receitas.filter(r=>!q||norm(r.nome).includes(q)||(r.ing||[]).some(i=>norm(i).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome));
-  $('#rec-list').innerHTML=L.length?L.map(r=>{const mi=missing(r);const n=(r.ing||[]).length;return`<button class="card rec" data-rec="${esc(r.id)}"><h3>${esc(r.nome)}</h3><div class="row" style="gap:6px">${SLOTS.filter(([s])=>(r.m||'').includes(s)).map(([,l])=>`<span class="chip c">${l}</span>`).join('')}</div>${n?`<div class="small mute">${esc(r.ing.join(', '))}</div><div class="small" style="color:${mi.length?'var(--out)':'var(--in)'}">${mi.length?'Falta: '+esc(mi.join(', ')):'Tudo em casa'}</div>`:'<div class="small mute">Sem ingredientes cadastrados</div>'}</button>`}).join(''):`<div class="card empty" style="grid-column:1/-1">${S.receitas.length?'Nenhuma receita encontrada.':'Ainda não há receitas. Cadastrem os pratos saudáveis que vocês gostam de fazer, com os ingredientes, e o cardápio passa a sorteá-los.'}</div>`;
+  $('#rec-list').innerHTML=L.length?L.map(r=>{const mi=missing(r);const n=(r.ing||[]).length;return`<button class="card rcard" data-rec="${esc(r.id)}"><h3>${esc(r.nome)}</h3><div class="row" style="gap:6px">${SLOTS.filter(([s])=>(r.m||'').includes(s)).map(([,l])=>`<span class="chip c">${l}</span>`).join('')}</div>${n?`<div class="small mute">${esc(r.ing.join(', '))}</div><div class="small" style="color:${mi.length?'var(--out)':'var(--in)'}">${mi.length?'Falta: '+esc(mi.join(', ')):'Tudo em casa'}</div>`:'<div class="small mute">Sem ingredientes cadastrados</div>'}</button>`}).join(''):`<div class="card empty" style="grid-column:1/-1">${S.receitas.length?'Nenhuma receita encontrada.':'Ainda não há receitas. Cadastrem os pratos saudáveis que vocês gostam de fazer, com os ingredientes, e o cardápio passa a sorteá-los.'}</div>`;
 }
 function recipeForm(r){
   r=r||{m:'',ing:[]};
   sheet(r.id?'Editar receita':'Nova receita',`<form class="f">
     <label>Nome da receita<input name="nome" required maxlength="90" value="${esc(r.nome)}" placeholder="Ex.: omelete de legumes"></label>
     <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Serve para</span>${mseg('m',SLOTS.map(x=>x[0]),(r.m||'').split(''),SLOTS.map(x=>x[1]))}</div>
-    <label>Ingredientes<textarea name="ing" rows="4" placeholder="Um por linha ou separados por vírgula. Use / para trocas: banana/maçã">${esc((r.ing||[]).join('\n'))}</textarea></label>
+    <label>Ingredientes<textarea name="ing" rows="4" placeholder="Um por linha ou separados por vírgula. Para trocas use / ou "ou": banana/maçã">${esc((r.ing||[]).join('\n'))}</textarea></label>
     <label>Modo de preparo (opcional)<textarea name="modo" rows="4" maxlength="2000">${esc(r.modo)}</textarea></label>
     <div class="row">${r.id?'<button type="button" class="btn ghost" id="rc-del">Excluir</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
   </form>`,async fd=>{const m=fd.get('m').split('|').join('');if(!m){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim()})},x=>{const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id))});
