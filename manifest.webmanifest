@@ -1,0 +1,22 @@
+{
+  "name": "Jolê — João e Letícia",
+  "short_name": "Jolê",
+  "description": "O canto do João e da Letícia: finanças, casa, leituras, caminhadas e saúde.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#3d8b57",
+  "theme_color": "#3d8b57",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Iniciar caminhada", "url": "./#caminhadas", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Lista de compras", "url": "./#compras", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Registrar peso", "url": "./#peso", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  ]
+}
