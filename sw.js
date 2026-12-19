@@ -1,6 +1,6 @@
 // Jolê — service worker: guarda o app no celular para abrir rápido e sem internet.
 // Ao mudar arquivos do app, aumente o número da versão abaixo.
-const VERSAO = 'jole-v2';
+const VERSAO = 'jole-v3';
 const APP = ['./', './index.html', './manifest.webmanifest', './firebase-config.js', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './capa.jpg', './icon.svg'];
 const EXTERNOS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

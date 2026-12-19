@@ -232,6 +232,14 @@ svg.chart{width:100%;height:190px;display:block}
 .days button.has::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--sun)}
 .recs{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .rcard{border:0;text-align:left;width:100%;display:grid;gap:6px}
+.it{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.it:last-child{border:0}
+.it .nm{flex:1;text-align:left;border:0;background:none;padding:8px 0;font-weight:600;min-height:40px}
+.stp{display:flex;align-items:center;gap:4px;background:var(--card2);border-radius:99px;padding:3px;flex:none}
+.stp button{border:0;background:var(--card);width:38px;height:38px;border-radius:50%;font-size:20px;font-weight:700;color:var(--forest)}
+.stp b{min-width:58px;text-align:center;font-size:14px;white-space:nowrap}
+.it.low .stp b{color:var(--out)}
+.sugl{font-size:13px;color:var(--mute);font-weight:700;margin:12px 0 6px}
 .pantry{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--card2);border-radius:99px;padding:4px 4px 4px 12px;font-weight:600;font-size:15px}
@@ -245,6 +253,7 @@ svg.chart{width:100%;height:190px;display:block}
     <div class="card">
       <div id="task-list"></div>
       <form class="addrow" id="task-add"><input id="task-txt" placeholder="Novo afazer… ex.: pagar a conta de luz" maxlength="120" aria-label="Novo afazer"><select id="task-quem" aria-label="Para quem"><option>Casal</option><option>João</option><option>Letícia</option></select><button class="btn" type="submit">Adicionar</button></form>
+      <div class="pills" id="task-sug" style="margin-top:10px"></div>
     </div>
     <div class="card sec" id="late-wrap" hidden><h3 style="margin-bottom:6px">Ficaram pendentes</h3><div id="late-list"></div></div>
   </div>
@@ -266,17 +275,19 @@ svg.chart{width:100%;height:190px;display:block}
   </div>
 
   <div id="c-despensa" hidden>
-    <p class="mute" style="margin-top:0">O que vocês têm em casa. O gerador de cardápio usa esta lista.</p>
+    <p class="mute" style="margin-top:0">O que vocês têm em casa. Usem − e + conforme for gastando: quando um item acaba, ele vai sozinho para a lista de compras. Dá para digitar com quantidade, ex.: <b>2 kg arroz</b>.</p>
     <div class="pantry" id="pantry"></div>
   </div>
 
   <div id="c-compras" hidden>
     <div class="card">
-      <div id="shop-list"></div>
-      <form class="addrow" id="shop-add"><input id="shop-txt" placeholder="Adicionar item… ex.: 1 dúzia de ovos" maxlength="80" aria-label="Item da lista"><button class="btn" type="submit">Adicionar</button></form>
-      <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="shop-copy">Copiar lista</button><span class="sp"></span><button class="btn sm ghost" id="shop-done">Comprados → despensa</button></div>
+      <form class="addrow" id="shop-add" style="margin-top:0"><input id="shop-txt" list="dl-itens" placeholder="Ex.: 2 kg arroz, 1 dz ovos, detergente" maxlength="80" aria-label="Item da lista" autocomplete="off"><button class="btn" type="submit">Adicionar</button></form>
+      <div id="shop-sug"></div>
+      <div id="shop-list" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:12px"><button class="btn sm ghost" id="shop-copy">Copiar lista</button><span class="sp"></span><button class="btn sm" id="shop-done">Comprados → despensa</button></div>
     </div>
   </div>
+  <datalist id="dl-itens"></datalist>
 </section>
 
 <section id="v-saude" class="view" hidden>
@@ -469,7 +480,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,getDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js';
 import {getAI,getGenerativeModel,GoogleAIBackend} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-ai.js';
-import {initializeAppCheck,ReCaptchaV3Provider} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-app-check.js';
+import {initializeAppCheck,ReCaptchaV3Provider,ReCaptchaEnterpriseProvider} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-app-check.js';
 import * as CFG from './firebase-config.js';
 const firebaseConfig=CFG.firebaseConfig,PESSOAS=CFG.PESSOAS||{};
 {
@@ -477,7 +488,7 @@ const $=s=>document.querySelector(s);
 /* ---------- Firebase ---------- */
 const CONFIG_OK=!!(firebaseConfig&&firebaseConfig.apiKey&&!/COLE/i.test(firebaseConfig.apiKey));
 let FB=null;
-if(CONFIG_OK){const app=initializeApp(firebaseConfig);if(CFG.RECAPTCHA_KEY){try{initializeAppCheck(app,{provider:new ReCaptchaV3Provider(CFG.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.warn(e)}}let fs;try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(app,{})}FB={app,auth:getAuth(app),fs};try{FB.ai=getAI(app,{backend:new GoogleAIBackend()})}catch(e){console.warn(e)}}
+if(CONFIG_OK){const app=initializeApp(firebaseConfig);if(CFG.RECAPTCHA_KEY){try{initializeAppCheck(app,{provider:CFG.RECAPTCHA_TIPO==='v3'?new ReCaptchaV3Provider(CFG.RECAPTCHA_KEY):new ReCaptchaEnterpriseProvider(CFG.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.warn(e)}}let fs;try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(app,{})}FB={app,auth:getAuth(app),fs};try{FB.ai=getAI(app,{backend:new GoogleAIBackend()})}catch(e){console.warn(e)}}
 /* receita pela IA (Gemini via Firebase AI Logic) */
 async function iaReceita(nome){
   if(!FB||!FB.ai)throw new Error('sem-ia');
@@ -486,8 +497,8 @@ Responda APENAS com JSON neste formato:
 {"ingredientes":[{"nome":"nome simples do ingrediente, sem quantidade, como aparece no mercado","qtd":"quantidade para 2 pessoas"}],"modo":"modo de preparo em passos numerados curtos, um por linha","refeicoes":["c","a","l","j"]}
 Em "refeicoes" use só as letras que combinam: c = café da manhã, a = almoço, l = lanche, j = jantar.
 Não inclua sal, água, azeite ou óleo como ingrediente. Se a receita não for saudável, sugira a versão mais leve dela.`;
-  const modelos=[CFG.IA_MODELO||'gemini-3.8-flash','gemini-3.5-flash-lite'];let err;
-  for(const m of modelos){try{const md=getGenerativeModel(FB.ai,{model:m,generationConfig:{responseMimeType:'application/json',temperature:.4}});const r=await md.generateContent(prompt);const t=r.response.text();const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return j}catch(e){err=e;console.warn(m,e)}}
+  const modelos=[...new Set([CFG.IA_MODELO||'gemini-3.8-flash','gemini-3.8-flash','gemini-3.5-flash-lite','gemini-helium'])];let err;
+  for(const m of modelos){try{const md=getGenerativeModel(FB.ai,{model:m,generationConfig:{responseMimeType:'application/json',temperature:.4}});const r=await md.generateContent(prompt);const t=r.response.text();const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return j}catch(e){err=err||e;console.warn(m,e);if(/app.?check|recaptcha|quota|429|API has not been used|not enabled/i.test(String(e&&e.message)))break}}
   throw err;
 }
 const ROOT=['jole','casal'];
@@ -514,7 +525,7 @@ const WHO=['João','Letícia','Casal'];
 const whoCls=w=>w==='João'?'j':w==='Letícia'?'l':'c';
 
 let me='João';try{me=localStorage.getItem('jole-me')||'João'}catch(e){}
-const S={remedios:[],tomadas:[],contas:[],receitas:[],fin:[],proj:[],livros:[],trilhas:[],tarefas:[],despensa:[],compras:[],cardapio:[],peso:[],config:[]};
+const S={uso:[],remedios:[],tomadas:[],contas:[],receitas:[],fin:[],proj:[],livros:[],trilhas:[],tarefas:[],despensa:[],compras:[],cardapio:[],peso:[],config:[]};
 let view='inicio',month=ymOf(today()),bookTab='lendo',bookWho='Todos',casaTab='hoje',saudeTab='peso',remDia=today(),cicMes=ymOf(today()),dia=today(),menuDia=today(),wRange=90,wWho='Os dois';
 let db=null,ready=false,user=null;
 
@@ -603,11 +614,18 @@ function txForm(tipo,x){
   const cats=tipo==='in'?CAT_IN:CAT_OUT;
   sheet((x.id?'Editar ':'Nova ')+(tipo==='in'?'receita':'despesa'),`<form class="f">
     <label>Valor (R$)<input name="valor" inputmode="decimal" required placeholder="0,00" value="${x.valor!=null?esc(String(x.valor).replace('.',',')):''}"></label>
-    <label>Descrição<input name="desc" maxlength="80" placeholder="${tipo==='in'?'Ex.: salário da escola':'Ex.: feira do sábado'}" value="${esc(x.desc)}"></label>
+    ${x.id?'':'<div class="pills" id="tx-sug"></div>'}
+    <label>Descrição<input name="desc" maxlength="80" list="dl-desc" placeholder="${tipo==='in'?'Ex.: salário da escola':'Ex.: feira do sábado'}" value="${esc(x.desc)}"></label>
     <label>Categoria<select name="cat">${cats.map(c=>`<option ${c===x.cat?'selected':''}>${c}</option>`).join('')}</select></label>
     <div class="two"><label>Data<input type="date" name="data" value="${esc(x.data)}" required></label><div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">${tipo==='in'?'De quem':'Quem gastou'}</span>${seg('quem',WHO,x.quem||me)}</div></div>
     <div class="row">${x.id?'<button type="button" class="btn ghost" id="tx-del">Excluir</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
-  </form>`,async fd=>{const o={...x,valor:num(fd.get('valor')),desc:fd.get('desc').trim(),cat:fd.get('cat'),data:fd.get('data'),quem:fd.get('quem')};if(!o.valor){toast('Informe um valor');return false}month=ymOf(o.data);return save('fin',o)},b=>{const d=b.querySelector('#tx-del');if(d)d.onclick=()=>confirmSheet('Excluir este lançamento?','Excluir',()=>del('fin',x.id))});
+  </form>`,async fd=>{const o={...x,valor:num(fd.get('valor')),desc:fd.get('desc').trim(),cat:fd.get('cat'),data:fd.get('data'),quem:fd.get('quem')};if(!o.valor){toast('Informe um valor');return false}month=ymOf(o.data);return save('fin',o)},b=>{const d=b.querySelector('#tx-del');if(d)d.onclick=()=>confirmSheet('Excluir este lançamento?','Excluir',()=>del('fin',x.id));
+    const H={};S.fin.filter(f=>f.tipo===tipo&&!f.conta&&f.desc).forEach(f=>{const k=norm(f.desc);if(!H[k])H[k]={n:0,f};H[k].n++;if((f.upd||0)>(H[k].f.upd||0))H[k].f=f});
+    const top=Object.values(H).sort((a,c)=>c.n-a.n).slice(0,8).map(v=>v.f);const box=b.querySelector('#tx-sug');
+    if(box&&top.length){box.innerHTML='<span class="small mute" style="align-self:center;font-weight:700">Rápido:</span>'+top.map((f,i)=>`<button type="button" class="pill" style="border:0;padding:6px 12px" data-fs="${i}">${esc(f.desc)} · ${brl(f.valor)}</button>`).join('');
+      box.onclick=e=>{const bt=e.target.closest('[data-fs]');if(!bt)return;const f=top[+bt.dataset.fs];b.querySelector('input[name=desc]').value=f.desc;b.querySelector('select[name=cat]').value=f.cat;const v=b.querySelector('input[name=valor]');v.value=String(f.valor).replace('.',',');if(f.quem){const s=b.querySelector('.seg[data-name=quem] button[data-v="'+f.quem+'"]');s&&s.click()}v.focus();v.select()}}
+    const dl=document.createElement('datalist');dl.id='dl-desc';dl.innerHTML=Object.values(H).map(v=>`<option value="${esc(v.f.desc)}"></option>`).join('');b.appendChild(dl);
+    b.querySelector('input[name=desc]').addEventListener('change',e=>{const k=norm(e.target.value);const f=H[k]&&H[k].f;if(f){b.querySelector('select[name=cat]').value=f.cat;const v=b.querySelector('input[name=valor]');if(!v.value)v.value=String(f.valor).replace('.',',')}});});
 }
 /* contas fixas e parcelas */
 const mdiff=(a,b)=>{const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+(m2-m1)};
@@ -937,7 +955,7 @@ const dayName=s=>{const t=today();if(s===t)return'Hoje';if(s===dShift(t,1))retur
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 function subTabs(el,list,cur){el.innerHTML=list.map(([k,l])=>`<button data-k="${k}" aria-pressed="${k===cur}">${l}</button>`).join('')}
 
-function renderCasa(){
+function renderCasa(){fillDatalist();
   subTabs($('#casa-tabs'),[['hoje','Afazeres'],['cardapio','Cardápio'],['receitas','Receitas · '+S.receitas.length],['despensa','Despensa'],['compras','Compras · '+S.compras.filter(x=>!x.feito).length]],casaTab);
   ['hoje','cardapio','receitas','despensa','compras'].forEach(k=>$('#c-'+k).hidden=k!==casaTab);if(casaTab==='receitas')renderRecipes();
   if(casaTab==='hoje')renderTasks();if(casaTab==='cardapio')renderMenu();if(casaTab==='despensa')renderPantry();if(casaTab==='compras')renderShop();
@@ -954,6 +972,10 @@ function renderTasks(){
   const late=dia===today()?S.tarefas.filter(t=>t.data<today()&&!t.feito).sort((a,b)=>a.data.localeCompare(b.data)):[];
   $('#late-wrap').hidden=!late.length;$('#late-list').innerHTML=late.map(taskRow).join('');
   $('#task-quem').value=$('#task-quem').dataset.set?$('#task-quem').value:'Casal';
+  const cnt={};S.tarefas.forEach(t=>{const k=norm(t.txt);(cnt[k]=cnt[k]||{n:0,t}).n++});const hoje=L.map(t=>norm(t.txt));
+  const fr=Object.entries(cnt).filter(([k,v])=>v.n>=2&&!hoje.includes(k)).sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([,v])=>v.t);
+  $('#task-sug').innerHTML=fr.length?'<span class="small mute" style="align-self:center;font-weight:700">Frequentes:</span>'+fr.map((t,i)=>`<button class="pill" style="border:0;padding:6px 12px;color:var(--mute)" data-tsg="${i}">+ ${esc(t.txt)}</button>`).join(''):'';
+  $('#task-sug').onclick=e=>{const b=e.target.closest('[data-tsg]');if(!b)return;const t=fr[+b.dataset.tsg];save('tarefas',{txt:t.txt,data:dia,quem:t.quem||'Casal',feito:false,criado:Date.now()})};
 }
 $('#d-prev').onclick=()=>{dia=dShift(dia,-1);renderTasks()};$('#d-next').onclick=()=>{dia=dShift(dia,1);renderTasks()};
 $('#task-quem').onchange=e=>e.target.dataset.set=1;
@@ -996,7 +1018,7 @@ $('#menu-meals').addEventListener('click',async e=>{
 const noRec=s=>{toast(s?'Nenhuma receita marcada para '+SLOTS.find(x=>x[0]===s)[1].toLowerCase():'Cadastrem receitas para poder sortear');casaTab='receitas';renderCasa()};
 $('#menu-day').onclick=async()=>{if(!S.receitas.length)return noRec();await save('cardapio',genDay(menuDia,false));toast('Cardápio sorteado')};
 $('#menu-week').onclick=()=>{if(!S.receitas.length)return noRec();const has=[...Array(7)].some((_,i)=>SLOTS.some(([s])=>menuOf(dShift(menuDia,i))[s]));const run=async only=>{for(let i=0;i<7;i++)await save('cardapio',genDay(dShift(menuDia,i),only));toast('Semana montada a partir de '+dayName(menuDia).toLowerCase())};if(!has)return run(false);sheet('Gerar semana',`<form class="f"><p style="margin:0">Alguns dias desta semana já têm pratos. O que fazer?</p><div class="row"><button type="button" class="btn ghost" id="gw-e">Preencher só os vazios</button><button class="btn" type="submit">Sortear tudo de novo</button></div></form>`,()=>run(false),x=>x.querySelector('#gw-e').onclick=async()=>{closeSheet();await run(true)})};
-$('#menu-miss').onclick=async()=>{const set=new Set();for(let i=0;i<7;i++){const m=menuOf(dShift(menuDia,i));SLOTS.forEach(([s])=>{const r=recOf(m[s]);if(r)missing(r).forEach(x=>set.add(x))})}const have=S.compras.filter(x=>!x.feito).map(x=>norm(x.nome));const add=[...set].filter(x=>!have.includes(norm(x)));for(const n of add)await save('compras',{nome:n,feito:false,criado:Date.now()});toast(add.length?add.length+' itens adicionados à lista':'Nada novo para comprar')};
+$('#menu-miss').onclick=async()=>{const set=new Set();for(let i=0;i<7;i++){const m=menuOf(dShift(menuDia,i));SLOTS.forEach(([s])=>{const r=recOf(m[s]);if(r)missing(r).forEach(x=>set.add(x))})}const have=S.compras.filter(x=>!x.feito).map(x=>norm(x.nome));const add=[...set].filter(x=>!have.includes(norm(x)));for(const n of add)addShop(n,true);toast(add.length?add.length+' itens adicionados à lista':'Nada novo para comprar')};
 
 /* banco de receitas */
 function renderRecipes(){
@@ -1025,7 +1047,7 @@ function recipeForm(r){
         modo.value=(q?'Ingredientes (2 pessoas):\n'+q+'\n\n':'')+'Modo de preparo:\n'+String(j.modo||'').trim();
         const hid=x.querySelector('input[name=m]');if(!hid.value&&Array.isArray(j.refeicoes)){const ok=j.refeicoes.filter(c=>'calj'.includes(c));x.querySelectorAll('.mseg[data-name=m] button').forEach(b=>b.setAttribute('aria-pressed',ok.includes(b.dataset.v)));hid.value=ok.join('|')}
         st.textContent='Pronto! Confiram e ajustem o que quiserem antes de salvar.'}
-      catch(e){const c=String(e&&(e.code||e.message)||'');st.textContent=/app-check|appCheck|403|PERMISSION|sem-ia|API has not been used|not enabled/i.test(c)?'A IA ainda não está ativada no Firebase. Vejam o passo 10 do LEIAME.':/quota|429|RESOURCE_EXHAUSTED/i.test(c)?'O limite gratuito de hoje acabou. Tentem mais tarde.':'Não consegui gerar agora. Confiram a internet e tentem de novo.'}
+      catch(e){console.error(e);const c=String((e&&e.code)||'')+' '+String((e&&e.message)||e||'');const det=' (detalhe: '+c.replace(/\s+/g,' ').trim().slice(0,220)+')';st.textContent=(/app.?check|recaptcha/i.test(c)?'A proteção do App Check recusou o pedido: confiram a chave secreta no App Check e o domínio no reCAPTCHA.':/quota|429|RESOURCE_EXHAUSTED/i.test(c)?'O limite gratuito de hoje acabou. Tentem mais tarde.':/403|PERMISSION|API has not been used|not enabled|disabled|sem-ia|api-not-enabled/i.test(c)?'A IA ainda não está ativada no Firebase (AI Logic › Gemini Developer API).':/404|not found|model/i.test(c)?'O modelo de IA não foi encontrado.':'Não consegui gerar agora.')+det;}
       bt.disabled=false;delete bt.dataset.ok};
   });
 }
@@ -1033,26 +1055,76 @@ $('#add-rec').onclick=()=>recipeForm();
 $('#rec-q').oninput=renderRecipes;
 $('#rec-list').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(b)recipeForm(S.receitas.find(x=>x.id===b.dataset.rec))});
 
-/* despensa */
+/* despensa e compras: quantidades + aprendizado do que mais usam */
 const LOCAIS=['Geladeira','Armário','Freezer'];
-const SUGEST={Geladeira:['ovos','leite','iogurte natural','queijo branco','tomate','alface','cenoura','abobrinha','frutas'],Armário:['arroz','feijão','aveia','macarrão integral','lentilha','grão-de-bico','atum','tapioca','batata','batata-doce'],Freezer:['frango','carne moída','peixe','brócolis','abóbora']};
+const SUGEST={Geladeira:['ovos','leite','iogurte natural','queijo branco','tomate','alface','cenoura','abobrinha','frutas'],Armário:['arroz','feijão','aveia','macarrão integral','lentilha','grão-de-bico','atum','café','azeite'],Freezer:['frango','carne moída','peixe','brócolis','abóbora']};
+const UNS=['un','kg','g','L','ml','pct','cx','lata','dz'];
+const UNMAP={kg:'kg',g:'g',l:'L',ml:'ml',un:'un',und:'un',unid:'un',pct:'pct',pacote:'pct',pacotes:'pct',cx:'cx',caixa:'cx',caixas:'cx',lata:'lata',latas:'lata',dz:'dz',duzia:'dz',duzias:'dz'};
+const UNRE='(kg|g|l|ml|un|und|unid|pct|pacotes?|cx|caixas?|latas?|dz|d[uú]zias?)';
+function parseItem(t){t=String(t||'').trim().replace(/\s+/g,' ');let m=t.match(new RegExp('^(\\d+(?:[.,]\\d+)?)\\s*'+UNRE+'?\\.?\\s+(?:de\\s+)?(.+)$','i'));if(m)return{nome:m[3].trim(),qtd:numDot(m[1]),un:UNMAP[norm(m[2]||'un')]||'un'};
+  m=t.match(new RegExp('^(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s*'+UNRE+'?$','i'));if(m)return{nome:m[1].trim(),qtd:numDot(m[2]),un:UNMAP[norm(m[3]||'un')]||'un'};return{nome:t,qtd:null,un:null}}
+const keyOf=n=>norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'item';
+const usoOf=n=>S.uso.find(x=>x.id===keyOf(n));
+function bumpUso(nome,ex={}){const id=keyOf(nome);const u=S.uso.find(x=>x.id===id)||{id,n:0};const o={...u,nome:u.nome||nome,n:(u.n||0)+1,last:Date.now()};for(const k in ex)if(ex[k]!=null&&ex[k]!=='')o[k]=k==='nc'?(u.nc||0)+1:ex[k];save('uso',o)}
+const CONV={'dz>un':12,'un>dz':1/12,'kg>g':1000,'g>kg':.001,'L>ml':1000,'ml>L':.001};const conv=(q,a,b)=>CONV[a+'>'+b]?q*CONV[a+'>'+b]:null;
+const stepOf=un=>un==='g'||un==='ml'?100:(un==='kg'||un==='L')?0.5:1;
+const lowOf=(q,un)=>q!=null&&q!==''&&(+q)<=(un==='g'||un==='ml'?200:(un==='kg'||un==='L')?0.5:1);
+const fq=(q,un)=>q==null||q===''?'—':String(+(+q).toFixed(2)).replace('.',',')+' '+(un||'un');
+const findPan=n=>S.despensa.find(x=>keyOf(x.nome)===keyOf(n));
+const findShop=n=>S.compras.find(x=>!x.feito&&keyOf(x.nome)===keyOf(n));
+const guessLocal=n=>{const u=usoOf(n);if(u&&u.local)return u.local;const x=norm(n);if(/frango|carne|peixe|tilapia|moida|congel|sorvete|polpa/.test(x))return'Freezer';if(/ovo|leite|iogurte|queijo|ricota|manteiga|requeij|presunto|tomate|alface|rucula|couve|cenoura|abobrinha|fruta|banana|mamao|maca|morango|limao|pepino|pimentao|espinafre|brocolis/.test(x))return'Geladeira';return'Armário'};
+function addPantry(txt,local,forceQ,forceU){const it=parseItem(txt);if(!it.nome)return;const u=usoOf(it.nome)||{};const q=forceQ??it.qtd??u.qtd??1;const un=forceU||it.un||u.un||'un';const ex=findPan(it.nome);const loc=local||(ex&&ex.local)||guessLocal(it.nome);
+  if(ex){let nq,nu=un;if(ex.qtd==null||ex.un===un)nq=(+ex.qtd||0)+q;else{const c=conv(q,un,ex.un);if(c!=null){nq=(+ex.qtd)+c;nu=ex.un}else nq=q}save('despensa',{...ex,qtd:+nq.toFixed(2),un:nu,local:loc})}else save('despensa',{nome:it.nome,qtd:q,un,local:loc});bumpUso(it.nome,{local:loc,un,qtd:q})}
+function addShop(txt,quiet){const it=parseItem(txt);if(!it.nome)return;const u=usoOf(it.nome)||{};const ex=findShop(it.nome);
+  if(ex){if(it.qtd){const c=ex.un&&it.un&&ex.un!==it.un?conv(it.qtd,it.un,ex.un):it.qtd;save('compras',{...ex,qtd:+((+ex.qtd||0)+(c??it.qtd)).toFixed(2),un:ex.un||it.un})}else if(!quiet)toast(it.nome+' já está na lista');return}
+  const q=it.qtd??u.cq??1,un=it.un||u.cu||u.un||'un';save('compras',{nome:it.nome,qtd:q,un,feito:false,criado:Date.now()});bumpUso(it.nome,{cq:q,cu:un})}
+function itemForm(col,it){const isP=col==='despensa';
+  sheet(isP?'Item da despensa':'Item da lista',`<form class="f">
+    <label>Nome<input name="nome" required maxlength="60" value="${esc(it.nome)}"></label>
+    <div class="two"><label>Quantidade<input name="qtd" inputmode="decimal" value="${it.qtd==null?'':esc(String(it.qtd).replace('.',','))}"></label><label>Unidade<select name="un">${UNS.map(u=>`<option ${u===(it.un||'un')?'selected':''}>${u}</option>`).join('')}</select></label></div>
+    ${isP?`<div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Onde fica</span>${seg('local',LOCAIS,it.local||'Armário')}</div>`:''}
+    <div class="row"><button type="button" class="btn ghost" id="it-del">${isP?'Acabou / remover':'Remover'}</button>${isP?'<button type="button" class="btn ghost" id="it-buy">→ Compras</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div></form>`,
+  async fd=>{const q=fd.get('qtd').trim();const o={...it,nome:fd.get('nome').trim(),qtd:q===''?null:numDot(q),un:fd.get('un')};if(isP)o.local=fd.get('local');save(col,o);bumpUso(o.nome,isP?{local:o.local,un:o.un}:{cu:o.un})},
+  x=>{x.querySelector('#it-del').onclick=()=>{del(col,it.id);closeSheet()};const b=x.querySelector('#it-buy');if(b)b.onclick=()=>{addShop(it.nome);toast(it.nome+' na lista de compras');closeSheet()}})}
 function renderPantry(){
-  $('#pantry').innerHTML=LOCAIS.map(l=>{const L=S.despensa.filter(x=>x.local===l).sort((a,b)=>a.nome.localeCompare(b.nome));const P=S.despensa.map(x=>norm(x.nome));const sg=SUGEST[l].filter(s=>!P.includes(norm(s))).slice(0,6);return`<div class="card"><h3 style="margin-bottom:10px">${l} <span class="mute small" style="font-family:'Nunito Sans'">${L.length}</span></h3><div class="pills">${L.map(x=>`<span class="pill">${esc(x.nome)}<button data-pdel="${esc(x.id)}" aria-label="Acabou: ${esc(x.nome)}">×</button></span>`).join('')||'<span class="small mute">Vazio</span>'}</div><form class="addrow" data-pl="${l}"><input placeholder="Adicionar…" maxlength="40" aria-label="Adicionar em ${l}"><button class="btn sm" type="submit">+</button></form>${sg.length?`<div class="pills" style="margin-top:10px">${sg.map(s=>`<button class="pill" style="border:0;padding:6px 12px;color:var(--mute)" data-psg="${esc(s)}" data-l="${l}">+ ${esc(s)}</button>`).join('')}</div>`:''}</div>`}).join('');
+  const P=S.despensa.map(x=>keyOf(x.nome));
+  $('#pantry').innerHTML=LOCAIS.map(l=>{const L=S.despensa.filter(x=>(x.local||'Armário')===l).sort((a,b)=>a.nome.localeCompare(b.nome));
+    const learned=S.uso.filter(u=>u.local===l&&!P.includes(u.id)).sort((a,b)=>(b.n||0)-(a.n||0)).map(u=>u.nome);
+    const sg=[...new Set([...learned,...SUGEST[l].filter(s=>!P.includes(keyOf(s)))])].slice(0,8);
+    return`<div class="card"><h3 style="margin-bottom:6px">${l} <span class="mute small" style="font-family:'Nunito Sans'">${L.length}</span></h3>
+      ${L.map(x=>`<div class="it${lowOf(x.qtd,x.un)?' low':''}"><button class="nm" data-ped="${esc(x.id)}">${esc(x.nome)}</button><div class="stp"><button data-pm="${esc(x.id)}" aria-label="Gastei um pouco de ${esc(x.nome)}">−</button><b>${esc(fq(x.qtd,x.un))}</b><button data-pp="${esc(x.id)}" aria-label="Mais ${esc(x.nome)}">+</button></div></div>`).join('')||'<p class="small mute" style="margin:4px 0">Vazio</p>'}
+      <form class="addrow" data-pl="${l}"><input list="dl-itens" placeholder="Ex.: 12 ovos" maxlength="50" aria-label="Adicionar em ${l}" autocomplete="off"><button class="btn sm" type="submit">+</button></form>
+      ${sg.length?`<div class="sugl">${learned.length?'Mais usados':'Sugestões'}</div><div class="pills">${sg.map(s=>`<button class="pill" style="border:0;padding:6px 12px;color:var(--mute)" data-psg="${esc(s)}" data-l="${l}">+ ${esc(s)}</button>`).join('')}</div>`:''}</div>`}).join('');
 }
-$('#pantry').addEventListener('submit',async e=>{e.preventDefault();const f=e.target.closest('[data-pl]');const i=f.querySelector('input');const v=i.value.trim();if(!v)return;i.value='';await save('despensa',{nome:v,local:f.dataset.pl});$('#pantry').querySelector(`[data-pl="${f.dataset.pl}"] input`)?.focus()});
-$('#pantry').addEventListener('click',async e=>{const d=e.target.closest('[data-pdel]'),s=e.target.closest('[data-psg]');if(d){const it=S.despensa.find(x=>x.id===d.dataset.pdel);await del('despensa',it.id);toast(it.nome+' saiu da despensa')}if(s)await save('despensa',{nome:s.dataset.psg,local:s.dataset.l})});
-
-/* compras */
-const guessLocal=n=>{const x=norm(n);if(/frango|carne|peixe|tilapia|moida|congel|sorvete/.test(x))return'Freezer';if(/ovo|leite|iogurte|queijo|ricota|manteiga|tomate|alface|rucula|couve|cenoura|abobrinha|fruta|banana|mamao|maca|morango|limao|pepino|pimentao|espinafre|brocolis/.test(x))return'Geladeira';return'Armário'};
-const cleanName=n=>String(n).replace(/^\s*[\d.,]+\s*(kg|g|un|und|l|ml|duzias?|dúzias?|pacotes?|latas?|caixas?)?\s*(de\s+)?/i,'').trim()||n;
+$('#pantry').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('[data-pl]');const i=f.querySelector('input');const v=i.value.trim();if(!v)return;i.value='';addPantry(v,f.dataset.pl);setTimeout(()=>$('#pantry').querySelector(`[data-pl="${f.dataset.pl}"] input`)?.focus(),30)});
+$('#pantry').addEventListener('click',e=>{
+  const m=e.target.closest('[data-pm]'),pl=e.target.closest('[data-pp]'),ed=e.target.closest('[data-ped]'),s=e.target.closest('[data-psg]');
+  if(m){const x=S.despensa.find(z=>z.id===m.dataset.pm);const q=(+x.qtd||0)-stepOf(x.un);if(x.qtd==null||q<=0){del('despensa',x.id);addShop(x.nome,true);toast('Acabou: '+x.nome+' → lista de compras')}else save('despensa',{...x,qtd:+q.toFixed(2)})}
+  if(pl){const x=S.despensa.find(z=>z.id===pl.dataset.pp);save('despensa',{...x,qtd:x.qtd==null?1:+((+x.qtd)+stepOf(x.un)).toFixed(2),un:x.un||'un'})}
+  if(ed)itemForm('despensa',S.despensa.find(z=>z.id===ed.dataset.ped));
+  if(s)addPantry(s.dataset.psg,s.dataset.l);
+});
 function renderShop(){
   const L=[...S.compras].sort((a,b)=>(a.feito-b.feito)||(a.criado||0)-(b.criado||0));
-  $('#shop-list').innerHTML=L.length?L.map(t=>`<div class="task${t.feito?' done':''}"><button class="ck" data-sk="${esc(t.id)}" aria-label="${t.feito?'Desmarcar':'Marcar como comprado'}">${t.feito?'✓':''}</button><div class="sp tt">${esc(t.nome)}</div><button class="x" data-sdel="${esc(t.id)}" aria-label="Excluir">×</button></div>`).join(''):'<div class="empty">Lista vazia. No cardápio, dá para mandar os ingredientes que faltam direto para cá.</div>';
+  $('#shop-list').innerHTML=L.length?L.map(t=>`<div class="task it${t.feito?' done':''}"><button class="ck" data-sk="${esc(t.id)}" aria-label="${t.feito?'Desmarcar':'Marcar como comprado'}">${t.feito?'✓':''}</button><button class="nm tt" data-sed="${esc(t.id)}">${esc(t.nome)}</button><div class="stp"><button data-sm="${esc(t.id)}" aria-label="Menos">−</button><b>${esc(fq(t.qtd,t.un))}</b><button data-sp="${esc(t.id)}" aria-label="Mais">+</button></div></div>`).join(''):'<div class="empty">Lista vazia.</div>';
+  const inList=S.compras.filter(x=>!x.feito).map(x=>keyOf(x.nome));
+  const acab=S.despensa.filter(x=>lowOf(x.qtd,x.un)&&!inList.includes(keyOf(x.nome))).map(x=>x.nome).slice(0,8);
+  const mais=S.uso.filter(u=>!inList.includes(u.id)&&(u.nc||u.cq!=null)).sort((a,b)=>((b.nc||0)*2+(b.n||0))-((a.nc||0)*2+(a.n||0))).map(u=>u.nome).filter(n=>!acab.includes(n)).slice(0,10);
+  const chips=(arr,lab)=>arr.length?`<div class="sugl">${lab}</div><div class="pills">${arr.map(n=>`<button class="pill" style="border:0;padding:6px 12px;color:var(--mute)" data-sadd="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:'';
+  $('#shop-sug').innerHTML=chips(acab,'Acabando em casa')+chips(mais,'Vocês costumam comprar');
 }
-$('#shop-add').onsubmit=async e=>{e.preventDefault();const v=$('#shop-txt').value.trim();if(!v)return;$('#shop-txt').value='';await save('compras',{nome:v,feito:false,criado:Date.now()});$('#shop-txt').focus()};
-$('#shop-list').addEventListener('click',async e=>{const k=e.target.closest('[data-sk]'),d=e.target.closest('[data-sdel]');if(k){const t=S.compras.find(x=>x.id===k.dataset.sk);await save('compras',{...t,feito:!t.feito})}if(d)await del('compras',d.dataset.sdel)});
-$('#shop-copy').onclick=async()=>{const t='Lista de compras\n'+S.compras.filter(x=>!x.feito).map(x=>'☐ '+x.nome).join('\n');try{await navigator.clipboard.writeText(t);toast('Lista copiada — é só colar no WhatsApp')}catch(e){toast('Não consegui copiar')}};
-$('#shop-done').onclick=async()=>{const F=S.compras.filter(x=>x.feito);if(!F.length){toast('Marquem os itens comprados primeiro');return}const P=S.despensa.map(x=>norm(x.nome));for(const it of F){const n=cleanName(it.nome);if(!P.includes(norm(n)))await save('despensa',{nome:n,local:guessLocal(n)});await del('compras',it.id)}toast(F.length+' itens guardados na despensa')};
+$('#shop-add').onsubmit=e=>{e.preventDefault();const v=$('#shop-txt').value.trim();if(!v)return;$('#shop-txt').value='';v.split(/\s*[,;]\s*/).filter(Boolean).forEach(s=>addShop(s));$('#shop-txt').focus()};
+$('#c-compras').addEventListener('click',e=>{
+  const k=e.target.closest('[data-sk]'),ed=e.target.closest('[data-sed]'),m=e.target.closest('[data-sm]'),pl=e.target.closest('[data-sp]'),a=e.target.closest('[data-sadd]');
+  if(k){const t=S.compras.find(x=>x.id===k.dataset.sk);save('compras',{...t,feito:!t.feito})}
+  if(ed)itemForm('compras',S.compras.find(x=>x.id===ed.dataset.sed));
+  if(m){const t=S.compras.find(x=>x.id===m.dataset.sm);const q=(+t.qtd||0)-stepOf(t.un);if(q<=0)del('compras',t.id);else save('compras',{...t,qtd:+q.toFixed(2)})}
+  if(pl){const t=S.compras.find(x=>x.id===pl.dataset.sp);save('compras',{...t,qtd:t.qtd==null?1:+((+t.qtd)+stepOf(t.un)).toFixed(2),un:t.un||'un'})}
+  if(a)addShop(a.dataset.sadd);
+});
+$('#shop-copy').onclick=async()=>{const t='Lista de compras\n'+S.compras.filter(x=>!x.feito).map(x=>'☐ '+x.nome+(x.qtd!=null?' — '+fq(x.qtd,x.un):'')).join('\n');try{await navigator.clipboard.writeText(t);toast('Lista copiada — é só colar no WhatsApp')}catch(e){toast('Não consegui copiar')}};
+$('#shop-done').onclick=()=>{const F=S.compras.filter(x=>x.feito);if(!F.length){toast('Marquem os itens comprados primeiro');return}F.forEach(it=>{addPantry(it.nome,null,it.qtd??1,it.un||'un');bumpUso(it.nome,{nc:1,cq:it.qtd,cu:it.un});del('compras',it.id)});toast(F.length+' itens guardados na despensa')};
+function fillDatalist(){const el=$('#dl-itens');if(!el)return;const k=S.uso.length+':'+S.despensa.length;if(el.dataset.k===k)return;el.dataset.k=k;const names=[...new Set([...[...S.uso].sort((a,b)=>(b.n||0)-(a.n||0)).map(u=>u.nome),...Object.values(SUGEST).flat()])];el.innerHTML=names.slice(0,200).map(n=>`<option value="${esc(n)}"></option>`).join('')}
 
 /* ================= SAÚDE / PESO ================= */
 function renderSaude(){
@@ -1070,6 +1142,7 @@ function deltaTxt(a,b){if(a==null||b==null)return'<span class="mute">—</span>'
 function renderPeso(){
   if(!$('#w-data').value)$('#w-data').value=today();
   if(!$('#w-quem').dataset.set)$('#w-quem').value=me;
+  {const L=pesos($('#w-quem').value);const l=L[L.length-1];$('#w-kg').placeholder=l?'último: '+fkg(l.kg)+' kg':'kg, ex.: 72,4'}
   $('#w-kpis').innerHTML=['João','Letícia'].map(q=>{const L=pesos(q);const last=L[L.length-1];const meta=metaOf(q);const t=today();const w7=before(L,dShift(last?.data||t,-7)),w30=before(L,dShift(last?.data||t,-30));const first=L[0];return`<div class="card wk ${q==='Letícia'?'l':''}"><div class="row"><h3 class="sp">${q}</h3><button class="btn sm ghost" data-meta="${q}">${meta?'Meta '+fkg(meta)+' kg':'Definir meta'}</button></div>${last?`<div class="now" style="margin-top:10px">${fkg(last.kg)} <small>kg</small></div><div class="small mute">${esc(dayName(last.data))}</div><div class="delta"><span>7 dias: ${deltaTxt(last.kg,w7&&w7!==last?w7.kg:null)}</span><span>30 dias: ${deltaTxt(last.kg,w30&&w30!==last?w30.kg:null)}</span><span>Desde o início: ${deltaTxt(last.kg,first!==last?first.kg:null)}</span></div>${meta?`<div class="small" style="margin-top:8px">${Math.abs(last.kg-meta)<.05?'<b style="color:var(--in)">Na meta!</b>':`Faltam <b>${fkg(Math.abs(last.kg-meta))} kg</b> para a meta`}</div>`:''}`:'<p class="mute small" style="margin:10px 0 0">Nenhum registro ainda.</p>'}</div>`}).join('');
   subTabs($('#w-who'),[['Os dois','Os dois'],['João','João'],['Letícia','Letícia']],wWho);
   subTabs($('#w-range'),[['30','30 d'],['90','90 d'],['365','1 ano'],['0','Tudo']],String(wRange));
@@ -1098,7 +1171,7 @@ function drawWeight(){
   svg.innerHTML=g;
 }
 new ResizeObserver(()=>drawWeight()).observe($('#w-chart'));
-$('#w-quem').onchange=e=>e.target.dataset.set=1;
+$('#w-quem').onchange=e=>{e.target.dataset.set=1;renderPeso()};
 $('#w-who').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){wWho=b.dataset.k;renderPeso()}});
 $('#w-range').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){wRange=+b.dataset.k;renderPeso()}});
 $('#w-add').onsubmit=async e=>{e.preventDefault();const kg=numDot($('#w-kg').value);if(kg<20||kg>350){toast('Confiram o peso em kg');return}const q=$('#w-quem').value,d=$('#w-data').value||today();await save('peso',{id:q+'_'+d,quem:q,data:d,kg:Math.round(kg*10)/10});$('#w-kg').value='';toast('Peso de '+q+' registrado')};

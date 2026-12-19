@@ -14,8 +14,9 @@ export const PESSOAS = {
   "lrc.rochaconceicao@gmail.com": "Letícia"
 };
 
-// 3) IA das receitas: cole entre as aspas a "chave do site" do reCAPTCHA v3 (passo 10 do LEIAME)
-export const RECAPTCHA_KEY = "6LcII0wuAAAAABnO1tJVPE2kl5f6LoZu0YK60jGw";
+// 3) IA das receitas: ID da chave do Fraud Defense (reCAPTCHA Enterprise), a mesma colada no App Check
+export const RECAPTCHA_KEY = "6Lc7IkwuAAAAABVP4rG0aVCbLLkiHfE9-DNIJwom";
+export const RECAPTCHA_TIPO = "enterprise";
 
 // Modelo de IA usado para preencher receitas (pode deixar como está)
 export const IA_MODELO = "gemini-3.8-flash";
