@@ -307,6 +307,54 @@ svg.wchart{width:100%;height:240px;display:block}
     </div>
     <div class="wlog sec" id="w-log"></div>
   </div>
+<style>
+.dose{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.dose:last-child{border:0}
+.dose .hr{font:700 16px Sora;width:54px;flex:none}
+.dose.late .hr{color:var(--out)}
+.dose .ck{width:44px;height:44px;flex:none;border-radius:14px;border:2px solid var(--line);background:var(--card2);display:grid;place-items:center;font-size:20px;color:#fff}
+.dose.done .ck{background:var(--moss);border-color:var(--moss)}
+.dose.done .nm{color:var(--mute);text-decoration:line-through}
+.meds{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.medc{border:0;text-align:left;width:100%;display:grid;gap:4px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .dw{font-size:12px;color:var(--mute);font-weight:700;padding:4px 0}
+.cal button{border:0;aspect-ratio:1;border-radius:12px;background:var(--card2);font:600 15px 'Nunito Sans';position:relative;color:var(--ink);padding:0}
+.cal button.out{opacity:.35}
+.cal button.today{outline:2px solid var(--ink);outline-offset:-2px}
+.cal button.leve{background:#f6b8c9;color:#4a1022}.cal button.medio{background:#e2678f;color:#fff}.cal button.intenso{background:#b8325f;color:#fff}
+.cal button.mancha{box-shadow:inset 0 0 0 2px #e2678f}
+.cal button.prev{background:repeating-linear-gradient(135deg,#fbe1ea 0 6px,#f7cfdc 6px 12px);color:#7a2140}
+.cal button.fert{background:#d9eedd;color:#1f5a33}
+.cal button.ovu::after{content:"";position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:7px;height:7px;border-radius:50%;background:var(--sun)}
+.cal button.sint::before{content:"";position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#7a5c9e}
+.legend.cl i{border-radius:4px}
+</style>
+  <div id="s-rem" hidden>
+    <div class="row" style="margin-bottom:12px"><div class="monthnav"><button id="rd-prev" aria-label="Dia anterior">‹</button><span id="rd-label"></span><button id="rd-next" aria-label="Próximo dia">›</button></div><span class="sp"></span><button class="btn sun" id="add-rem">+ Remédio</button></div>
+    <div class="card"><h3 style="margin-bottom:6px">Doses do dia</h3><div id="rem-doses"></div></div>
+    <div class="card sec" id="rem-sos-wrap" hidden><h3 style="margin-bottom:6px">Quando precisar</h3><div id="rem-sos"></div></div>
+    <div class="card sec"><h3>Adesão nos últimos 7 dias</h3><p class="small mute" style="margin:2px 0 10px">doses marcadas como tomadas, entre as programadas</p><div id="rem-ades"></div></div>
+    <div class="sec"><header><h3>Remédios cadastrados</h3></header><div class="grid meds" id="rem-list"></div></div>
+    <div class="card sec"><h3 style="margin-bottom:6px">Histórico</h3><div id="rem-hist"></div></div>
+    <p class="small mute">O app não substitui a orientação médica. Os lembretes com alarme continuam sendo do relógio do celular: o Jolê registra e mostra o que falta tomar quando vocês abrem o app.</p>
+  </div>
+
+  <div id="s-cic" hidden>
+    <div class="kpis" id="cic-kpis"></div>
+    <div class="row sec"><button class="btn" id="cic-hoje" style="flex:1 1 140px">Registrar hoje</button><button class="btn sun" id="cic-veio" style="flex:1 1 200px">Menstruação começou hoje</button></div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px"><div class="monthnav"><button id="cm-prev" aria-label="Mês anterior">‹</button><span id="cm-label"></span><button id="cm-next" aria-label="Próximo mês">›</button></div></div>
+      <div class="cal" id="cic-cal"></div>
+      <div class="legend cl" style="margin-top:12px"><span><i style="background:#e2678f"></i>Menstruação</span><span><i style="background:#f7cfdc"></i>Prevista</span><span><i style="background:#d9eedd"></i>Fértil (estimativa)</span><span><i style="background:var(--sun);border-radius:50%"></i>Ovulação (estimativa)</span><span><i style="background:#7a5c9e;border-radius:50%"></i>Sintomas</span></div>
+    </div>
+    <div class="grid perf sec">
+      <div class="card"><h3>Duração dos ciclos</h3><p class="small mute" style="margin:2px 0 8px">em dias, do início de uma menstruação até a próxima</p><div id="cic-hist"></div></div>
+      <div class="card"><h3>Sintomas mais registrados</h3><p class="small mute" style="margin:2px 0 8px">últimos 90 dias</p><div class="cats" id="cic-sint"></div></div>
+    </div>
+    <p class="small mute">🔒 Só a Letícia vê esta aba, quando entra com a conta dela. As previsões são estimativas pela média dos ciclos e não servem como método contraceptivo nem substituem a orientação médica.</p>
+  </div>
+
   <div id="s-cam">
   <div class="row" style="margin-bottom:14px"><button class="btn sun" id="rec-start" style="flex:1;min-height:54px;font-size:17px">▶ Iniciar caminhada</button><button class="btn ghost" id="add-walk">+ Lançar ou importar</button></div>
   <div class="kpis" id="walk-kpis"></div>
@@ -417,16 +465,31 @@ input[type=range]{width:100%;accent-color:var(--forest);min-height:36px}
 <div class="status" id="status" hidden></div>
 
 <script type="module">
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,getDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import {firebaseConfig,PESSOAS} from './firebase-config.js';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,getDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js';
+import {getAI,getGenerativeModel,GoogleAIBackend} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-ai.js';
+import {initializeAppCheck,ReCaptchaV3Provider} from 'https://www.gstatic.com/firebasejs/12.15.0/firebase-app-check.js';
+import * as CFG from './firebase-config.js';
+const firebaseConfig=CFG.firebaseConfig,PESSOAS=CFG.PESSOAS||{};
 {
 const $=s=>document.querySelector(s);
 /* ---------- Firebase ---------- */
 const CONFIG_OK=!!(firebaseConfig&&firebaseConfig.apiKey&&!/COLE/i.test(firebaseConfig.apiKey));
 let FB=null;
-if(CONFIG_OK){const app=initializeApp(firebaseConfig);let fs;try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(app,{})}FB={app,auth:getAuth(app),fs}}
+if(CONFIG_OK){const app=initializeApp(firebaseConfig);if(CFG.RECAPTCHA_KEY){try{initializeAppCheck(app,{provider:new ReCaptchaV3Provider(CFG.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.warn(e)}}let fs;try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(app,{})}FB={app,auth:getAuth(app),fs};try{FB.ai=getAI(app,{backend:new GoogleAIBackend()})}catch(e){console.warn(e)}}
+/* receita pela IA (Gemini via Firebase AI Logic) */
+async function iaReceita(nome){
+  if(!FB||!FB.ai)throw new Error('sem-ia');
+  const prompt=`Você ajuda um casal brasileiro a cadastrar receitas caseiras e saudáveis. Receita: "${nome}".
+Responda APENAS com JSON neste formato:
+{"ingredientes":[{"nome":"nome simples do ingrediente, sem quantidade, como aparece no mercado","qtd":"quantidade para 2 pessoas"}],"modo":"modo de preparo em passos numerados curtos, um por linha","refeicoes":["c","a","l","j"]}
+Em "refeicoes" use só as letras que combinam: c = café da manhã, a = almoço, l = lanche, j = jantar.
+Não inclua sal, água, azeite ou óleo como ingrediente. Se a receita não for saudável, sugira a versão mais leve dela.`;
+  const modelos=[CFG.IA_MODELO||'gemini-3.8-flash','gemini-3.5-flash-lite'];let err;
+  for(const m of modelos){try{const md=getGenerativeModel(FB.ai,{model:m,generationConfig:{responseMimeType:'application/json',temperature:.4}});const r=await md.generateContent(prompt);const t=r.response.text();const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return j}catch(e){err=e;console.warn(m,e)}}
+  throw err;
+}
 const ROOT=['jole','casal'];
 const encPts=a=>a.map(p=>[p[0],p[1],p[2]??'',p[3]??''].join(',')).join(';');
 const decPts=s=>s?s.split(';').map(r=>r.split(',').map(v=>v===''?null:+v)):[];
@@ -451,8 +514,8 @@ const WHO=['João','Letícia','Casal'];
 const whoCls=w=>w==='João'?'j':w==='Letícia'?'l':'c';
 
 let me='João';try{me=localStorage.getItem('jole-me')||'João'}catch(e){}
-const S={contas:[],receitas:[],fin:[],proj:[],livros:[],trilhas:[],tarefas:[],despensa:[],compras:[],cardapio:[],peso:[],config:[]};
-let view='inicio',month=ymOf(today()),bookTab='lendo',bookWho='Todos',casaTab='hoje',saudeTab='peso',dia=today(),menuDia=today(),wRange=90,wWho='Os dois';
+const S={remedios:[],tomadas:[],contas:[],receitas:[],fin:[],proj:[],livros:[],trilhas:[],tarefas:[],despensa:[],compras:[],cardapio:[],peso:[],config:[]};
+let view='inicio',month=ymOf(today()),bookTab='lendo',bookWho='Todos',casaTab='hoje',saudeTab='peso',remDia=today(),cicMes=ymOf(today()),dia=today(),menuDia=today(),wRange=90,wWho='Os dois';
 let db=null,ready=false,user=null;
 
 /* ---------- UI helpers ---------- */
@@ -511,7 +574,7 @@ document.querySelectorAll('.who button').forEach(b=>b.onclick=()=>{me=b.dataset.
 
 /* ---------- routing ---------- */
 const VIEWS=['inicio','casa','financas','leituras','saude'];
-const ALIAS={caminhadas:['saude','cam'],peso:['saude','peso'],cardapio:['casa','cardapio'],compras:['casa','compras'],despensa:['casa','despensa'],afazeres:['casa','hoje']};
+const ALIAS={caminhadas:['saude','cam'],peso:['saude','peso'],remedios:['saude','rem'],ciclo:['saude','cic'],cardapio:['casa','cardapio'],compras:['casa','compras'],despensa:['casa','despensa'],afazeres:['casa','hoje']};
 function route(){let h=location.hash.slice(1);if(ALIAS[h]){const [v,t]=ALIAS[h];if(v==='saude')saudeTab=t;else casaTab=t;h=v}view=VIEWS.includes(h)?h:'inicio';VIEWS.forEach(v=>$('#v-'+v).hidden=v!==view);document.querySelectorAll('nav.tabbar a').forEach(a=>a.dataset.v===view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));render()}
 addEventListener('hashchange',()=>{route();scrollTo({top:0})});
 
@@ -944,11 +1007,27 @@ function recipeForm(r){
   r=r||{m:'',ing:[]};
   sheet(r.id?'Editar receita':'Nova receita',`<form class="f">
     <label>Nome da receita<input name="nome" required maxlength="90" value="${esc(r.nome)}" placeholder="Ex.: omelete de legumes"></label>
+    <button type="button" class="btn sm sun" id="rc-ia" style="justify-self:start">✨ Preencher com IA</button>
+    <p class="small mute" id="rc-ia-st" style="margin:-4px 0 0" hidden></p>
     <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Serve para</span>${mseg('m',SLOTS.map(x=>x[0]),(r.m||'').split(''),SLOTS.map(x=>x[1]))}</div>
     <label>Ingredientes<textarea name="ing" rows="4" placeholder="Um por linha ou separados por vírgula. Para trocas use / ou "ou": banana/maçã">${esc((r.ing||[]).join('\n'))}</textarea></label>
     <label>Modo de preparo (opcional)<textarea name="modo" rows="4" maxlength="2000">${esc(r.modo)}</textarea></label>
     <div class="row">${r.id?'<button type="button" class="btn ghost" id="rc-del">Excluir</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
-  </form>`,async fd=>{const m=fd.get('m').split('|').join('');if(!m){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim()})},x=>{const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id))});
+  </form>`,async fd=>{const m=fd.get('m').split('|').join('');if(!m){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim()})},x=>{const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id));
+    const bt=x.querySelector('#rc-ia'),st=x.querySelector('#rc-ia-st');
+    bt.onclick=async()=>{const nome=x.querySelector('input[name=nome]').value.trim();if(!nome){toast('Escrevam o nome da receita primeiro');return}
+      const ing=x.querySelector('textarea[name=ing]'),modo=x.querySelector('textarea[name=modo]');
+      if((ing.value.trim()||modo.value.trim())&&!bt.dataset.ok){bt.dataset.ok=1;st.hidden=false;st.textContent='Os campos já têm texto. Toquem de novo para substituir.';return}
+      bt.disabled=true;st.hidden=false;st.textContent='Pensando na receita…';
+      try{const j=await iaReceita(nome);const L=(j.ingredientes||[]).filter(i=>i&&i.nome);
+        ing.value=L.map(i=>String(i.nome).trim()).join('\n');
+        const q=L.filter(i=>i.qtd).map(i=>'• '+String(i.qtd).trim()+' de '+String(i.nome).trim()).join('\n');
+        modo.value=(q?'Ingredientes (2 pessoas):\n'+q+'\n\n':'')+'Modo de preparo:\n'+String(j.modo||'').trim();
+        const hid=x.querySelector('input[name=m]');if(!hid.value&&Array.isArray(j.refeicoes)){const ok=j.refeicoes.filter(c=>'calj'.includes(c));x.querySelectorAll('.mseg[data-name=m] button').forEach(b=>b.setAttribute('aria-pressed',ok.includes(b.dataset.v)));hid.value=ok.join('|')}
+        st.textContent='Pronto! Confiram e ajustem o que quiserem antes de salvar.'}
+      catch(e){const c=String(e&&(e.code||e.message)||'');st.textContent=/app-check|appCheck|403|PERMISSION|sem-ia|API has not been used|not enabled/i.test(c)?'A IA ainda não está ativada no Firebase. Vejam o passo 10 do LEIAME.':/quota|429|RESOURCE_EXHAUSTED/i.test(c)?'O limite gratuito de hoje acabou. Tentem mais tarde.':'Não consegui gerar agora. Confiram a internet e tentem de novo.'}
+      bt.disabled=false;delete bt.dataset.ok};
+  });
 }
 $('#add-rec').onclick=()=>recipeForm();
 $('#rec-q').oninput=renderRecipes;
@@ -977,9 +1056,10 @@ $('#shop-done').onclick=async()=>{const F=S.compras.filter(x=>x.feito);if(!F.len
 
 /* ================= SAÚDE / PESO ================= */
 function renderSaude(){
-  subTabs($('#saude-tabs'),[['peso','Peso'],['cam','Caminhadas']],saudeTab);
-  $('#s-peso').hidden=saudeTab!=='peso';$('#s-cam').hidden=saudeTab!=='cam';
-  if(saudeTab==='peso')renderPeso();else renderWalks();
+  if(saudeTab==='cic'&&!canCiclo())saudeTab='peso';
+  subTabs($('#saude-tabs'),[['peso','Peso'],['cam','Caminhadas'],['rem','Remédios'],...(canCiclo()?[['cic','Ciclo']]:[])],saudeTab);
+  [['peso','s-peso'],['cam','s-cam'],['rem','s-rem'],['cic','s-cic']].forEach(([k,id])=>$('#'+id).hidden=saudeTab!==k);
+  if(saudeTab==='peso')renderPeso();else if(saudeTab==='cam')renderWalks();else if(saudeTab==='rem')renderRem();else renderCiclo();
 }
 $('#saude-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){saudeTab=b.dataset.k;renderSaude()}});
 const fkg=v=>(+v).toFixed(1).replace('.',',');
@@ -1028,6 +1108,119 @@ $('#s-peso').addEventListener('click',e=>{
   if(w){const x=S.peso.find(p=>p.id===w.dataset.wed);sheet('Registro de '+x.quem,`<form class="f"><label>Peso (kg)<input name="kg" inputmode="decimal" value="${fkg(x.kg)}"></label><p class="small mute" style="margin:0">${esc(parseD(x.data).toLocaleDateString('pt-BR'))}</p><div class="row"><button type="button" class="btn ghost" id="wr-del">Excluir</button><span class="sp"></span><button class="btn" type="submit">Salvar</button></div></form>`,async fd=>{const v=numDot(fd.get('kg'));if(v<20||v>350){toast('Confiram o valor');return false}return save('peso',{...x,kg:Math.round(v*10)/10})},b=>b.querySelector('#wr-del').onclick=()=>confirmSheet('Excluir este registro?','Excluir',()=>del('peso',x.id)))}
 });
 
+/* ================= REMÉDIOS (compartilhado) ================= */
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'];
+const nowHM=()=>{const d=new Date();return pad2(d.getHours())+':'+pad2(d.getMinutes())};
+const remAtivo=(r,d)=>(!r.inicio||d>=r.inicio)&&(!r.fim||d<=r.fim);
+const remNoDia=(r,d)=>!r.sos&&remAtivo(r,d)&&(!r.dias||r.dias.split('|').includes(String(parseD(d).getDay())));
+const doseId=(r,d,hr)=>r.id+'_'+d+'_'+hr.replace(':','');
+function dosesDe(d){const o=[];S.remedios.filter(r=>remNoDia(r,d)).forEach(r=>(r.horarios||[]).forEach(hr=>o.push({r,hr,id:doseId(r,d,hr)})));return o.sort((a,b)=>a.hr.localeCompare(b.hr))}
+const remPorDia=r=>r.sos?0:(r.horarios||[]).length*(r.dias?r.dias.split('|').filter(Boolean).length/7:1);
+function renderRem(){
+  $('#rd-label').textContent=dayName(remDia);
+  const D=dosesDe(remDia),t=today(),hm=nowHM();
+  $('#rem-doses').innerHTML=D.length?D.map(x=>{const tk=S.tomadas.find(z=>z.id===x.id);const late=!tk&&(remDia<t||(remDia===t&&x.hr<hm));return`<div class="dose${tk?' done':''}${late?' late':''}"><button class="ck" data-dose="${esc(x.id)}" data-rem="${esc(x.r.id)}" data-hr="${esc(x.hr)}" aria-label="${tk?'Desmarcar':'Marcar como tomado'}">${tk?'✓':''}</button><span class="hr">${esc(x.hr)}</span><div class="sp"><div class="nm" style="font-weight:700">${esc(x.r.nome)}</div><div class="small mute">${esc(x.r.dose||'')} <span class="chip ${whoCls(x.r.quem)}">${esc(x.r.quem)}</span>${late?' <b style="color:var(--out)">atrasado</b>':''}${tk&&tk.em?' · tomado às '+new Date(tk.em).toTimeString().slice(0,5):''}</div></div></div>`}).join(''):`<div class="empty">${S.remedios.length?'Nenhuma dose programada para este dia.':'Cadastrem os remédios de vocês com os horários: o app mostra as doses de cada dia para marcar.'}</div>`;
+  const sos=S.remedios.filter(r=>r.sos&&remAtivo(r,remDia));$('#rem-sos-wrap').hidden=!sos.length;
+  $('#rem-sos').innerHTML=sos.map(r=>{const tks=S.tomadas.filter(z=>z.rem===r.id&&z.data===remDia).sort((a,b)=>a.hora.localeCompare(b.hora));return`<div class="dose"><div class="sp"><div style="font-weight:700">${esc(r.nome)}</div><div class="small mute">${esc(r.dose||'')} <span class="chip ${whoCls(r.quem)}">${esc(r.quem)}</span>${tks.length?' · tomado às '+tks.map(z=>esc(z.hora)).join(', '):''}</div></div>${tks.length?`<button class="btn sm ghost" data-sosx="${esc(tks[tks.length-1].id)}">Desfazer</button>`:''}<button class="btn sm" data-sos="${esc(r.id)}">Tomei</button></div>`}).join('');
+  $('#rem-ades').innerHTML=['João','Letícia'].map(q=>{let prog=0,tom=0;for(let i=0;i<7;i++){const d=dShift(t,-i);dosesDe(d).filter(x=>x.r.quem===q&&(d<t||x.hr<=hm)).forEach(x=>{prog++;if(S.tomadas.find(z=>z.id===x.id))tom++})}const pc=prog?Math.round(tom/prog*100):null;return`<div style="display:grid;grid-template-columns:70px minmax(0,1fr) 90px;gap:10px;align-items:center;margin:8px 0"><span class="chip ${whoCls(q)}">${q}</span><span class="bar"><i style="width:${pc||0}%;background:${pc>=80?'var(--in)':pc>=50?'var(--sun)':'var(--out)'}"></i></span><b class="small" style="text-align:right">${pc==null?'—':pc+'% ('+tom+'/'+prog+')'}</b></div>`}).join('');
+  $('#rem-list').innerHTML=S.remedios.length?[...S.remedios].sort((a,b)=>a.nome.localeCompare(b.nome)).map(r=>{const pd=remPorDia(r);const est=r.estoque!=null&&r.estoque!==''?+r.estoque:null;const low=est!=null&&est<=(+r.alerta||5);const fim=r.fim&&r.fim<t;return`<button class="card medc" data-red="${esc(r.id)}" style="${fim?'opacity:.55':''}"><div class="row"><h3 class="sp">${esc(r.nome)}</h3><span class="chip ${whoCls(r.quem)}">${esc(r.quem)}</span></div><div class="small mute">${esc(r.dose||'')}</div><div class="small">${r.sos?'Quando precisar':esc((r.horarios||[]).join(' · '))+(r.dias?' · '+r.dias.split('|').filter(Boolean).map(i=>DOW[+i]).join(', '):' · todo dia')}</div>${r.fim?`<div class="small mute">${fim?'Terminou':'Até'} ${esc(parseD(r.fim).toLocaleDateString('pt-BR'))}</div>`:''}${est!=null?`<div class="small" style="color:${low?'var(--out)':'var(--mute)'}">Restam ${est}${pd&&est>0?' · dá para ~'+Math.floor(est/pd)+' dia(s)':''}${low?' · comprar mais':''}</div>`:''}${r.nota?`<div class="small" style="color:var(--sun)">${esc(r.nota)}</div>`:''}</button>`}).join(''):'';
+  const H=[...S.tomadas].sort((a,b)=>(b.em||0)-(a.em||0)).slice(0,12);
+  $('#rem-hist').innerHTML=H.length?H.map(z=>{const r=S.remedios.find(x=>x.id===z.rem);return`<div class="tx"><div class="sp"><b>${esc(r?r.nome:'Remédio removido')}</b> <span class="chip ${whoCls(z.quem)}">${esc(z.quem)}</span>${z.sos?' <span class="small mute">quando precisou</span>':''}</div><span class="small mute">${esc(fmtD(z.data))} ${esc(z.hora||'')}</span></div>`}).join(''):'<p class="small mute">Nada registrado ainda.</p>';
+}
+async function ajustaEstoque(rid,delta){const r=S.remedios.find(x=>x.id===rid);if(!r||r.estoque==null||r.estoque==='')return;const n=Math.max(0,+r.estoque+delta);await save('remedios',{...r,estoque:n});if(delta<0&&n<=(+r.alerta||5)&&n+(-delta)>(+r.alerta||5))toast(`Está acabando: ${r.nome} (restam ${n})`)}
+$('#rd-prev').onclick=()=>{remDia=dShift(remDia,-1);renderRem()};$('#rd-next').onclick=()=>{remDia=dShift(remDia,1);renderRem()};
+$('#s-rem').addEventListener('click',async e=>{
+  const ck=e.target.closest('[data-dose]'),so=e.target.closest('[data-sos]'),sx=e.target.closest('[data-sosx]'),ed=e.target.closest('[data-red]');
+  if(ck){const id=ck.dataset.dose;const tk=S.tomadas.find(z=>z.id===id);const r=S.remedios.find(x=>x.id===ck.dataset.rem);if(tk){await del('tomadas',id);ajustaEstoque(r.id,1)}else{await save('tomadas',{id,rem:r.id,data:remDia,hora:ck.dataset.hr,quem:r.quem,em:Date.now()});ajustaEstoque(r.id,-1)}}
+  if(so){const r=S.remedios.find(x=>x.id===so.dataset.sos);await save('tomadas',{rem:r.id,data:remDia,hora:remDia===today()?nowHM():'—',quem:r.quem,em:Date.now(),sos:true});ajustaEstoque(r.id,-1);toast('Registrado: '+r.nome)}
+  if(sx){const z=S.tomadas.find(x=>x.id===sx.dataset.sosx);if(z){await del('tomadas',z.id);ajustaEstoque(z.rem,1)}}
+  if(ed)remForm(S.remedios.find(x=>x.id===ed.dataset.red));
+});
+function remForm(r){
+  r=r||{quem:me,horarios:['08:00'],dias:'',inicio:today(),alerta:5};
+  sheet(r.id?'Editar remédio':'Novo remédio',`<form class="f">
+    <label>Nome do remédio<input name="nome" required maxlength="60" value="${esc(r.nome)}" placeholder="Ex.: vitamina D"></label>
+    <label>Dose<input name="dose" maxlength="60" value="${esc(r.dose)}" placeholder="Ex.: 1 comprimido de 500 mg"></label>
+    <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Para quem</span>${seg('quem',['João','Letícia'],r.quem||me)}</div>
+    <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Como toma</span>${seg('tipo',['Horários fixos','Quando precisar'],r.sos?'Quando precisar':'Horários fixos')}</div>
+    <div id="rf-fixo" class="f" ${r.sos?'hidden':''}>
+      <label>Horários<input name="horarios" value="${esc((r.horarios||[]).join(', '))}" placeholder="Ex.: 08:00, 20:00" inputmode="numeric"></label>
+      <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Dias da semana (nenhum marcado = todo dia)</span>${mseg('dias',DOW.map((_,i)=>String(i)),(r.dias||'').split('|').filter(Boolean),DOW)}</div>
+    </div>
+    <div class="two"><label>Começa em<input type="date" name="inicio" value="${esc(r.inicio)}"></label><label>Termina em (opcional)<input type="date" name="fim" value="${esc(r.fim)}"></label></div>
+    <div class="two"><label>Quantos tem em casa (opcional)<input type="number" min="0" name="estoque" inputmode="numeric" value="${esc(r.estoque)}" placeholder="Ex.: 30"></label><label>Avisar quando restarem<input type="number" min="0" name="alerta" inputmode="numeric" value="${esc(r.alerta??5)}"></label></div>
+    <label>Anotação<input name="nota" maxlength="120" value="${esc(r.nota)}" placeholder="Ex.: tomar depois do café"></label>
+    <div class="row">${r.id?'<button type="button" class="btn ghost" id="rf-del">Excluir</button>':''}${r.id&&r.estoque!=null&&r.estoque!==''?'<button type="button" class="btn ghost" id="rf-buy">→ Lista de compras</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
+  </form>`,async fd=>{const sos=fd.get('tipo')==='Quando precisar';const hs=[...new Set((fd.get('horarios')||'').match(/\d{1,2}[:h]\d{2}/g)||[])].map(s=>{const [a,b]=s.split(/[:h]/);return pad2(Math.min(23,+a))+':'+pad2(Math.min(59,+b))}).sort();
+    if(!sos&&!hs.length){toast('Informem pelo menos um horário, ex.: 08:00');return false}
+    const est=fd.get('estoque');return save('remedios',{...r,nome:fd.get('nome').trim(),dose:fd.get('dose').trim(),quem:fd.get('quem'),sos,horarios:sos?[]:hs,dias:sos?'':fd.get('dias'),inicio:fd.get('inicio'),fim:fd.get('fim'),estoque:est===''?null:+est,alerta:+fd.get('alerta')||0,nota:fd.get('nota').trim()})},
+  x=>{x.querySelector('input[name=tipo]').addEventListener('change',e=>x.querySelector('#rf-fixo').hidden=e.target.value==='Quando precisar');
+    const d=x.querySelector('#rf-del');if(d)d.onclick=()=>confirmSheet('Excluir "'+r.nome+'"? O histórico de doses continua.','Excluir',()=>del('remedios',r.id));
+    const b=x.querySelector('#rf-buy');if(b)b.onclick=async()=>{await save('compras',{nome:'Remédio: '+r.nome,feito:false,criado:Date.now()});toast('Adicionado à lista de compras')}});
+}
+$('#add-rem').onclick=()=>remForm();
+
+/* ================= CICLO (privado da Letícia) ================= */
+let EMAIL='';const PS={ciclo:[],err:''};let privOn=false;
+const canCiclo=()=>!!user&&PESSOAS[EMAIL]!=='João';
+function startPriv(){if(privOn||!FB||!EMAIL||!canCiclo())return;privOn=true;
+  onSnapshot(collection(FB.fs,'privado',EMAIL,'ciclo'),s=>{PS.err='';PS.ciclo=s.docs.map(d=>({...d.data(),id:d.id}));if(view==='saude'||view==='inicio')render()},e=>{console.warn(e);PS.err=e.code||'erro';if(view==='saude')render()})}
+function savePriv(o){o.upd=Date.now();setDoc(doc(FB.fs,'privado',EMAIL,'ciclo',o.id),JSON.parse(JSON.stringify(o))).catch(dbErr);const i=PS.ciclo.findIndex(x=>x.id===o.id);if(i>=0)PS.ciclo[i]=o;else PS.ciclo.push(o);render()}
+function delPriv(id){deleteDoc(doc(FB.fs,'privado',EMAIL,'ciclo',id)).catch(dbErr);PS.ciclo=PS.ciclo.filter(x=>x.id!==id);render()}
+const dd=(a,b)=>Math.round((parseD(b)-parseD(a))/864e5);
+const FLUXO=[['','Sem'],['mancha','Escape'],['leve','Leve'],['medio','Médio'],['intenso','Intenso']];
+const SINT=['Cólica','Dor de cabeça','Inchaço','Seios sensíveis','Acne','Cansaço','Humor instável','Ansiedade','Vontade de doce','Náusea','Dor nas costas','Insônia','Libido alta','Libido baixa'];
+function cicloCalc(){
+  const days=PS.ciclo.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.id));const cfg=PS.ciclo.find(x=>x.id==='cfg')||{};
+  const flow=days.filter(x=>x.fluxo&&x.fluxo!=='mancha').map(x=>x.id).sort();
+  const per=[];flow.forEach(d=>{const l=per[per.length-1];if(l&&dd(l.fim,d)<=2){l.fim=d}else per.push({ini:d,fim:d})});per.forEach(p=>p.dias=dd(p.ini,p.fim)+1);
+  const lens=[];for(let i=1;i<per.length;i++){lens.push({ini:per[i-1].ini,len:dd(per[i-1].ini,per[i].ini)})}
+  const ok=lens.map(x=>x.len).filter(n=>n>=15&&n<=60).slice(-6);
+  const media=ok.length?Math.round(ok.reduce((a,b)=>a+b,0)/ok.length):(+cfg.padrao||28);
+  const pm=per.slice(-6).map(p=>p.dias);const menst=pm.length?Math.max(2,Math.round(pm.reduce((a,b)=>a+b,0)/pm.length)):(+cfg.menstr||5);
+  const last=per[per.length-1];const prox=last?dShift(last.ini,media):null;
+  return{days,per,lens,media,menst,last,prox,estimado:!ok.length};
+}
+function cicloMapa(c){const m={};if(!c.last)return m;const t=today();
+  for(let k=1;k<=4;k++){const ini=dShift(c.last.ini,c.media*k);const ov=dShift(ini,-14);for(let i=-5;i<=1;i++){const d=dShift(ov,i);m[d]=m[d]||{};m[d].fert=true}(m[ov]=m[ov]||{}).ovu=true;if(k>=1){for(let i=0;i<c.menst;i++){const d=dShift(ini,i);if(d>=t||dd(c.last.fim,d)>2)(m[d]=m[d]||{}).prev=true}}}
+  return m}
+function renderCiclo(){
+  const c=cicloCalc(),t=today();
+  if(PS.err==='permission-denied'){$('#cic-kpis').innerHTML='<div class="card" style="grid-column:1/-1"><b>Falta atualizar as regras do Firestore.</b><p class="small mute" style="margin:6px 0 0">Copiem o arquivo firestore.rules novo para Firestore › Regras e publiquem (passo 11 do LEIAME).</p></div>';}
+  else{let k1,k2;
+    const hoje=c.days.find(x=>x.id===t);const naMenst=c.last&&dd(c.last.fim,t)<=1&&hoje&&hoje.fluxo&&hoje.fluxo!=='mancha';
+    if(!c.last){k1=['Próxima menstruação','—','Registrem o primeiro dia para começar'];k2=['Dia do ciclo','—','']}
+    else if(naMenst){k1=['Menstruação','Dia '+(dd(c.last.ini,t)+1),'começou '+fmtD(c.last.ini)];k2=['Próxima prevista',fmtD(c.prox),'em '+dd(t,c.prox)+' dias']}
+    else{const f=dd(t,c.prox);k1=['Próxima menstruação',fmtD(c.prox),f>0?'em '+f+' dia'+(f>1?'s':''):f===0?'prevista para hoje':'atrasada '+(-f)+' dia'+(-f>1?'s':'')];k2=['Dia do ciclo',String(dd(c.last.ini,t)+1),'de ~'+c.media]}
+    $('#cic-kpis').innerHTML=[k1,k2,['Ciclo médio',c.media+' dias',(c.estimado?'padrão até ter 2 ciclos':'menstruação ~'+c.menst+' dias')]].map(([l,v,s])=>`<div class="kpi"><span>${l}</span><b>${esc(v)}</b><span>${esc(s)}</span></div>`).join('')}
+  $('#cm-label').textContent=ymLabel(cicMes);
+  const mp=cicloMapa(c);const [y,mo]=cicMes.split('-').map(Number);const first=new Date(y,mo-1,1);const start=new Date(first);start.setDate(1-first.getDay());
+  let g=['D','S','T','Q','Q','S','S'].map(d=>`<div class="dw">${d}</div>`).join('');
+  for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);const d=iso(dt);const rec=c.days.find(x=>x.id===d);const e=mp[d]||{};const cls=[];
+    if(ymOf(d)!==cicMes)cls.push('out');if(d===t)cls.push('today');
+    if(rec&&rec.fluxo)cls.push(rec.fluxo);else if(e.prev)cls.push('prev');else if(e.fert)cls.push('fert');
+    if(e.ovu&&!(rec&&rec.fluxo))cls.push('ovu');if(rec&&(rec.sintomas||'').length)cls.push('sint');
+    g+=`<button class="${cls.join(' ')}" data-cd="${d}" aria-label="${esc(parseD(d).toLocaleDateString('pt-BR'))}">${dt.getDate()}</button>`;
+    if(i>=34&&dt.getMonth()!==mo-1&&dt.getDay()===6)break}
+  $('#cic-cal').innerHTML=g;
+  const L=c.lens.slice(-8);const mx=Math.max(35,...L.map(x=>x.len));
+  $('#cic-hist').innerHTML=L.length?L.map(x=>`<div style="display:grid;grid-template-columns:64px minmax(0,1fr) 54px;gap:10px;align-items:center;margin:7px 0;font-size:14px"><span class="mute">${esc(fmtD(x.ini))}</span><span class="bar"><i style="width:${x.len/mx*100}%;background:#e2678f"></i></span><b style="text-align:right">${x.len} d</b></div>`).join(''):'<p class="small mute">Aparece a partir do segundo ciclo registrado.</p>';
+  const cnt={};c.days.filter(x=>dd(x.id,t)<=90).forEach(x=>(x.sintomas||'').split('|').filter(Boolean).forEach(s=>cnt[s]=(cnt[s]||0)+1));const SC=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,6);const smx=Math.max(1,...SC.map(s=>s[1]));
+  $('#cic-sint').innerHTML=SC.length?SC.map(([s,n])=>`<div><span>${esc(s)}</span><span class="bar"><i style="width:${n/smx*100}%;background:#7a5c9e"></i></span><b class="small">${n}×</b></div>`).join(''):'<p class="small mute">Nenhum sintoma registrado.</p>';
+}
+function cicDia(d){const r=PS.ciclo.find(x=>x.id===d)||{id:d,fluxo:'',sintomas:''};
+  sheet(parseD(d).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),`<form class="f">
+    <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Fluxo</span><input type="hidden" name="fluxo" value="${esc(r.fluxo||'')}"><div class="seg" data-name="fluxo">${FLUXO.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${(r.fluxo||'')===v}">${l}</button>`).join('')}</div></div>
+    <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Sintomas e sensações</span>${mseg('sintomas',SINT,(r.sintomas||'').split('|').filter(Boolean))}</div>
+    <label>Anotação<textarea name="nota" rows="2" maxlength="300">${esc(r.nota)}</textarea></label>
+    <div class="row">${PS.ciclo.find(x=>x.id===d)?'<button type="button" class="btn ghost" id="cd-del">Limpar dia</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div></form>`,
+  async fd=>{const o={...r,fluxo:fd.get('fluxo'),sintomas:fd.get('sintomas'),nota:fd.get('nota').trim()};if(!o.fluxo&&!o.sintomas&&!o.nota){if(PS.ciclo.find(x=>x.id===d))delPriv(d);return}savePriv(o)},
+  x=>{const b=x.querySelector('#cd-del');if(b)b.onclick=()=>{delPriv(d);closeSheet()}})}
+$('#cic-cal').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(b)cicDia(b.dataset.cd)});
+$('#cic-hoje').onclick=()=>cicDia(today());
+$('#cic-veio').onclick=()=>{const t=today();const r=PS.ciclo.find(x=>x.id===t)||{id:t,sintomas:''};savePriv({...r,fluxo:r.fluxo&&r.fluxo!=='mancha'?r.fluxo:'medio'});toast('Início da menstruação registrado')};
+$('#cm-prev').onclick=()=>{cicMes=ymShift(cicMes,-1);renderCiclo()};$('#cm-next').onclick=()=>{cicMes=ymShift(cicMes,1);renderCiclo()};
+
 /* ================= PERSONALIZAR ================= */
 const visual=()=>S.config.find(x=>x.id==='visual')||{id:'visual'};
 let lastVis='';
@@ -1063,6 +1256,7 @@ function renderHome(){
   const ico=(c,path)=>`<span class="ico" style="background:${c}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
   const tk=S.tarefas.filter(t=>t.data===today());const tkp=tk.filter(t=>!t.feito);const mh=menuOf(today());
   const myW=pesos(me);const lw=myW[myW.length-1];
+  const hmN=nowHM();const dz=dosesDe(today()).filter(x=>!S.tomadas.find(z=>z.id===x.id));const dzMe=dz.filter(x=>x.r.quem===me);
   $('#home-cards').innerHTML=[
     `<a class="card hc" href="#afazeres" style="color:inherit;text-decoration:none">${ico('var(--moss)','<path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="4"/>')}<div class="sp"><h3>${tk.length?(tkp.length?tkp.length+' afazer'+(tkp.length>1?'es':'')+' para hoje':'Tudo feito hoje!'):'Sem afazeres hoje'}</h3><div class="small mute">${tkp.slice(0,2).map(t=>esc(t.txt)).join(' · ')||'Toque para planejar o dia'}</div></div></a>`,
     `<a class="card hc" href="#cardapio" style="color:inherit;text-decoration:none">${ico('#d07a2c','<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 6s1 5 3 5v7"/>')}<div class="sp"><h3>${mh.a||mh.j?esc(mh.a||mh.j):'Cardápio de hoje'}</h3><div class="small mute">${mh.a&&mh.j?'Jantar: '+esc(mh.j):'Toque para sortear um cardápio saudável'}</div></div></a>`,
@@ -1070,6 +1264,7 @@ function renderHome(){
     pj?`<a class="card hc" href="#financas" style="color:inherit;text-decoration:none">${ico(esc(pj.cor||'#6c8c38'),'<path d="M12 21s-7-4.5-7-11a7 7 0 0 1 14 0c0 6.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>')}<div class="sp"><h3>${esc(pj.nome)}</h3><div class="bar" style="margin:6px 0 4px"><i style="width:${Math.min(100,(pj.guardado||0)/(pj.meta||1)*100)}%;background:${esc(pj.cor||'')}"></i></div><div class="small mute">${brl(pj.guardado)} de ${brl(pj.meta)}</div></div></a>`:'',
     `<a class="card hc" href="#leituras" style="color:inherit;text-decoration:none">${lendo[0]?`<span style="width:52px;flex:none" class="cover">${coverHTML(lendo[0])}</span>`:ico('var(--le)','<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>')}<div class="sp"><h3>${lendo[0]?esc(lendo[0].titulo):'Nenhuma leitura em andamento'}</h3>${lendo[0]?`<div class="bar" style="margin:6px 0 4px"><i style="width:${bpct(lendo[0])}%"></i></div><div class="small mute">${bpct(lendo[0])}% · ${esc(lendo[0].quem)}${lendo.length>1?` · +${lendo.length-1} livro${lendo.length>2?'s':''}`:''}</div>`:'<div class="small mute">Adicionem o livro da vez</div>'}</div></a>`,
     `<a class="card hc" href="#caminhadas" style="color:inherit;text-decoration:none">${ico('var(--sun)','<circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M7 12l3-4 4 2 2 3M10 8l1 7"/>')}<div class="sp"><h3>${km.toFixed(1).replace('.',',')} km</h3><div class="small mute">caminhados este mês</div></div></a>`,
+    S.remedios.length?`<a class="card hc" href="#remedios" style="color:inherit;text-decoration:none">${ico(dz.some(x=>x.hr<hmN)?'var(--out)':'#7a5c9e','<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.2 8.6l5.6 7.8"/>')}<div class="sp"><h3>${dz.length?dz.length+' dose'+(dz.length>1?'s':'')+' para tomar hoje':'Remédios de hoje em dia'}</h3><div class="small mute">${dz.slice(0,2).map(x=>esc(x.hr+' '+x.r.nome+' ('+x.r.quem+')')).join(' · ')||'Tudo tomado ✓'}</div></div></a>`:'',
     `<a class="card hc" href="#peso" style="color:inherit;text-decoration:none">${ico(me==='João'?'var(--jo)':'var(--le)','<path d="M5 7h14l-1.5 13h-11z"/><path d="M9 11a3 3 0 0 1 6 0M12 11l1.5-1.5"/>')}<div class="sp"><h3>${lw?fkg(lw.kg)+' kg':'Peso de '+me}</h3><div class="small mute">${lw?esc(me)+' · '+esc(dayName(lw.data)):'Registre o peso de hoje'}</div></div></a>`
   ].join('');
   const feed=[...S.fin.map(x=>({t:x.upd,h:`<b>${esc(x.quem||'Casal')}</b> lançou ${x.tipo==='in'?'receita':'despesa'} de ${brl(x.valor)} · ${esc(x.desc||x.cat)}`})),...S.livros.map(b=>({t:b.upd,h:`<b>${esc(b.quem)}</b> ${b.status==='lido'?'terminou':b.status==='quero'?'quer ler':'está em '+bpct(b)+'% de'} <i>${esc(b.titulo)}</i>`})),...S.trilhas.map(w=>({t:w.upd,h:`<b>${esc((w.quem||[]).join(' e '))}</b> caminhou ${(+w.dist||0).toFixed(1).replace('.',',')} km · ${esc(w.nome)}`})),...S.proj.map(p=>({t:p.upd,h:`Projeto <b>${esc(p.nome)}</b>: ${brl(p.guardado)} de ${brl(p.meta)}`}))].sort((a,b)=>b.t-a.t).slice(0,8);
@@ -1095,9 +1290,9 @@ if(!FB){loginMsg('Falta configurar o Firebase: preencham o arquivo firebase-conf
 else{
   getRedirectResult(FB.auth).catch(e=>loginMsg(authErr(e)));
   onAuthStateChanged(FB.auth,u=>{user=u;if(!u){loginMsg();return}
-    $('#login').hidden=true;const nm=PESSOAS&&PESSOAS[(u.email||'').toLowerCase()];let saved=null;try{saved=localStorage.getItem('jole-me')}catch(e){}if(nm&&!saved)me=nm;
+    $('#login').hidden=true;EMAIL=(u.email||'').toLowerCase();const nm=PESSOAS&&PESSOAS[EMAIL];let saved=null;try{saved=localStorage.getItem('jole-me')}catch(e){}if(nm&&!saved)me=nm;
     $('#acct').innerHTML=`Conectado como ${esc(u.email||'')} · <button class="btn sm ghost" id="lg-sair">Sair</button>`;$('#lg-sair').onclick=()=>signOut(FB.auth).then(()=>location.reload());
-    start();render()});
+    start();startPriv();render()});
   $('#lg-google').onclick=()=>{const pv=new GoogleAuthProvider();signInWithPopup(FB.auth,pv).catch(e=>{if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))signInWithRedirect(FB.auth,pv);else if(e.code!=='auth/popup-closed-by-user')loginMsg(authErr(e))})};
   $('#lg-form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(FB.auth,$('#lg-email').value.trim(),$('#lg-pass').value).catch(er=>loginMsg(authErr(er)))};
   $('#lg-out').onclick=()=>signOut(FB.auth).then(()=>location.reload());

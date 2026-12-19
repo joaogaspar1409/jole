@@ -1,11 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Só os dois e-mails abaixo podem ler e gravar os dados do Jolê.
-    // Troque pelos e-mails de vocês (em minúsculas), os mesmos do firebase-config.js.
+    // Dados do casal: só os dois e-mails abaixo podem ler e gravar.
     match /jole/{documento=**} {
       allow read, write: if request.auth != null
-        && request.auth.token.email.lower() in ['email-do-joao@gmail.com', 'email-da-leticia@gmail.com'];
+        && request.auth.token.email.lower() in ['joaogaspar1409@gmail.com', 'lrc.rochaconceicao@gmail.com'];
+    }
+    // Área privada de cada pessoa (ex.: ciclo da Letícia): só a própria conta acessa.
+    match /privado/{email}/{documento=**} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email.lower() == email;
     }
   }
 }

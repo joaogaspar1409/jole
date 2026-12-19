@@ -84,6 +84,28 @@ O ícone da tela inicial do celular vem dos arquivos do site. Para trocá-lo, us
 
 Quando trocarem algum arquivo no GitHub, abram o `sw.js` e mudem `jole-v1` para `jole-v2` (depois `v3`…). Assim o celular baixa a versão nova.
 
+## 10. Ligar a IA das receitas (opcional, gratuito)
+
+O botão **✨ Preencher com IA**, no cadastro de receitas, usa o Gemini pelo Firebase para sugerir ingredientes, modo de preparo e refeições a partir do nome do prato. Para ativar:
+
+1. **Ativar o serviço:** no console do Firebase, abram **Serviços de IA › AI Logic › Começar** e escolham **Gemini Developer API**, a opção sem custo. Não precisa colocar cartão.
+2. **Criar a proteção (reCAPTCHA v3):** o Firebase exige essa proteção para a IA não ser usada por outros sites.
+   - Abram <https://www.google.com/recaptcha/admin/create>.
+   - Tipo: **Baseado em pontuação (v3)**. Domínio: `joaogaspar1409.github.io`. Enviem.
+   - Vão aparecer duas chaves: a **chave do site** e a **chave secreta**.
+3. **Registrar no App Check:** no Firebase, abram **App Check › Apps**, cliquem no app da Web, escolham **reCAPTCHA** e colem a **chave secreta**. Salvem.
+   Não ativem a aplicação obrigatória (*Enforce*) para o Firestore e o Authentication. Deixem só a IA protegida.
+4. **Colar a chave no app:** no `firebase-config.js`, colem a **chave do site** em `RECAPTCHA_KEY` e enviem o arquivo para o GitHub.
+
+O plano gratuito tem um limite diário de pedidos à IA, que sobra para cadastrar receitas. Sempre confiram o que a IA sugeriu antes de salvar.
+
+## 11. Abas de Remédios e Ciclo
+
+- **Remédios** (Saúde › Remédios) ficam compartilhados entre os dois.
+- **Ciclo** (Saúde › Ciclo) é **privado**: os dados ficam numa área separada que só a conta da Letícia consegue abrir. A aba nem aparece para a conta do João.
+
+Para a área privada funcionar, **atualizem as regras do Firestore**: copiem o conteúdo do arquivo `firestore.rules` novo para **Firestore Database › Regras** e cliquem em **Publicar**.
+
 ## Bom saber
 
 - **Contas da planilha:** em **Finanças › Contas fixas e parcelas** tem um botão para importar as 12 contas da planilha de uma vez. O que foi lançado na versão de teste do Claude não passa sozinho para cá.
