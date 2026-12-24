@@ -506,7 +506,7 @@ async function iaReceita(nome,especial){
   if(!FB||!FB.ai)throw new Error('sem-ia');
   const prompt=`Você ajuda um casal brasileiro a cadastrar receitas caseiras e saudáveis. Receita: "${nome}".
 Responda APENAS com JSON neste formato:
-{"ingredientes":[{"nome":"nome simples do ingrediente, sem quantidade, como aparece no mercado","qtd":"quantidade para 2 pessoas"}],"modo":"modo de preparo em passos numerados curtos, um por linha","refeicoes":["c","a","l","j"]}
+{"ingredientes":[{"nome":"nome simples do ingrediente, sem quantidade, como aparece no mercado","qtd":"quantidade para 2 pessoas em medida caseira brasileira, ex.: 2 xícaras, 1 colher de sopa, meia xícara, 3 dentes, 200 g, a gosto"}],"modo":"modo de preparo em passos numerados curtos, um por linha","refeicoes":["c","a","l","j"]}
 Em "refeicoes" use só as letras que combinam: c = café da manhã, a = almoço, l = lanche, j = jantar.
 Não inclua sal, água, azeite ou óleo como ingrediente. ${especial?'É um prato especial, para uma ocasião diferente: mantenha a receita tradicional, caprichada, sem trocar por versão light.':'Se a receita não for saudável, sugira a versão mais leve dela.'}`;
   const modelos=[...new Set([CFG.IA_MODELO||'gemini-3.8-flash','gemini-3.8-flash','gemini-3.5-flash-lite','gemini-helium'])];let err;
@@ -1070,10 +1070,11 @@ function recipeForm(r){
     <label class="row" style="color:var(--ink);font-weight:700;gap:10px"><input type="checkbox" name="especial" ${r.especial?'checked':''} style="min-height:auto;width:24px;height:24px"> ★ Prato especial <span class="small mute" style="font-weight:400">(não entra no sorteio)</span></label>
     <label id="rc-oc" ${r.especial?'':'hidden'}>Ocasião (opcional)<input name="ocasiao" maxlength="60" value="${esc(r.ocasiao)}" placeholder="Ex.: aniversário, almoço de domingo, visita"></label>
     <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Serve para</span>${mseg('m',SLOTS.map(x=>x[0]),(r.m||'').split(''),SLOTS.map(x=>x[1]))}</div>
-    <label>Ingredientes<textarea name="ing" rows="4" placeholder="Um por linha ou separados por vírgula. Para trocas use / ou "ou": banana/maçã">${esc((r.ing||[]).join('\n'))}</textarea></label>
+    <label>Ingredientes, um por linha, com a medida<textarea name="ing" rows="6" placeholder="2 copos e meio de leite&#10;1 colher de sopa de maisena&#10;meia xícara de açúcar&#10;sal a gosto">${esc((r.ingTxt||r.ing||[]).join('\n'))}</textarea></label>
+    <p class="small mute" style="margin:-6px 0 0">O app entende xícara, copo, colher de sopa ou de chá, pitada, dente, lata, g, ml, frações (1/2, 2 e meio) e "a gosto". Para trocas: banana ou maçã.</p>
     <label>Modo de preparo (opcional)<textarea name="modo" rows="4" maxlength="2000">${esc(r.modo)}</textarea></label>
     <div class="row">${r.id?'<button type="button" class="btn ghost" id="rc-del">Excluir</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
-  </form>`,async fd=>{const esp=!!fd.get('especial');const m=fd.get('m').split('|').join('');if(!m&&!esp){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim(),especial:esp,ocasiao:esp?(fd.get('ocasiao')||'').trim():''})},x=>{
+  </form>`,async fd=>{const esp=!!fd.get('especial');const m=fd.get('m').split('|').join('');if(!m&&!esp){toast('Marquem ao menos uma refeição');return false}const ingTxt=fd.get('ing').split(/\n|;|(?<!\d),|,(?!\d)/).map(s=>s.trim().replace(/^[-•*·]\s*/,'')).filter(Boolean);const ing=ingTxt.map(l=>cleanIng(parseMedida(l).nome)).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,ingTxt,modo:fd.get('modo').trim(),especial:esp,ocasiao:esp?(fd.get('ocasiao')||'').trim():''})},x=>{
     x.querySelector('input[name=especial]').addEventListener('change',e=>x.querySelector('#rc-oc').hidden=!e.target.checked);const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id));
     const bt=x.querySelector('#rc-ia'),st=x.querySelector('#rc-ia-st');
     bt.onclick=async()=>{const nome=x.querySelector('input[name=nome]').value.trim();if(!nome){toast('Escrevam o nome da receita primeiro');return}
@@ -1081,9 +1082,8 @@ function recipeForm(r){
       if((ing.value.trim()||modo.value.trim())&&!bt.dataset.ok){bt.dataset.ok=1;st.hidden=false;st.textContent='Os campos já têm texto. Toquem de novo para substituir.';return}
       bt.disabled=true;st.hidden=false;st.textContent='Pensando na receita…';
       try{const j=await iaReceita(nome,x.querySelector('input[name=especial]').checked);const L=(j.ingredientes||[]).filter(i=>i&&i.nome);
-        ing.value=L.map(i=>String(i.nome).trim()).join('\n');
-        const q=L.filter(i=>i.qtd).map(i=>'• '+String(i.qtd).trim()+' de '+String(i.nome).trim()).join('\n');
-        modo.value=(q?'Ingredientes (2 pessoas):\n'+q+'\n\n':'')+'Modo de preparo:\n'+String(j.modo||'').trim();
+        ing.value=L.map(i=>{const n=String(i.nome).trim(),q=String(i.qtd||'').trim();const qn=q.match(/^(\d+(?:[.,]\d+)?(?: e meio| \d+\/\d+)?|\d+\/\d+|meia|meio|uma?|duas?|dois|tr[eê]s)\s*(unidades?|un\.?|und)?$/i);return!q?n:qn?qn[1]+' '+n:/gosto|q\.?b/i.test(q)?n+' a gosto':/^(\d|meia|meio|uma?\b|duas?|tr[eê]s)/i.test(q)?q+(/\b(de|do|da)$/i.test(q)?' ':' de ')+n:n+' ('+q+')'}).join('\n');
+        modo.value=String(j.modo||'').trim();
         const hid=x.querySelector('input[name=m]');if(!hid.value&&Array.isArray(j.refeicoes)){const ok=j.refeicoes.filter(c=>'calj'.includes(c));x.querySelectorAll('.mseg[data-name=m] button').forEach(b=>b.setAttribute('aria-pressed',ok.includes(b.dataset.v)));hid.value=ok.join('|')}
         st.textContent='Pronto! Confiram e ajustem o que quiserem antes de salvar.'}
       catch(e){console.error(e);const c=String((e&&e.code)||'')+' '+String((e&&e.message)||e||'');const det=' (detalhe: '+c.replace(/\s+/g,' ').trim().slice(0,220)+')';st.textContent=(/app.?check|recaptcha/i.test(c)?'A proteção do App Check recusou o pedido: confiram a chave secreta no App Check e o domínio no reCAPTCHA.':/quota|429|RESOURCE_EXHAUSTED/i.test(c)?'O limite gratuito de hoje acabou. Tentem mais tarde.':/403|PERMISSION|API has not been used|not enabled|disabled|sem-ia|api-not-enabled/i.test(c)?'A IA ainda não está ativada no Firebase (AI Logic › Gemini Developer API).':/404|not found|model/i.test(c)?'O modelo de IA não foi encontrado.':'Não consegui gerar agora.')+det;}
@@ -1101,8 +1101,31 @@ const SUGEST={Geladeira:['ovos','leite','iogurte natural','queijo branco','tomat
 const UNS=['un','kg','g','L','ml','pct','cx','lata','dz'];
 const UNMAP={kg:'kg',g:'g',l:'L',ml:'ml',un:'un',und:'un',unid:'un',pct:'pct',pacote:'pct',pacotes:'pct',cx:'cx',caixa:'cx',caixas:'cx',lata:'lata',latas:'lata',dz:'dz',duzia:'dz',duzias:'dz'};
 const UNRE='(kg|g|l|ml|un|und|unid|pct|pacotes?|cx|caixas?|latas?|dz|d[uú]zias?)';
-function parseItem(t){t=String(t||'').trim().replace(/\s+/g,' ');let m=t.match(new RegExp('^(\\d+(?:[.,]\\d+)?)\\s*'+UNRE+'?\\.?\\s+(?:de\\s+)?(.+)$','i'));if(m)return{nome:m[3].trim(),qtd:numDot(m[1]),un:UNMAP[norm(m[2]||'un')]||'un'};
-  m=t.match(new RegExp('^(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s*'+UNRE+'?$','i'));if(m)return{nome:m[1].trim(),qtd:numDot(m[2]),un:UNMAP[norm(m[3]||'un')]||'un'};return{nome:t,qtd:null,un:null}}
+/* leitor de medidas caseiras: "2 copos e meio de leite", "1 colher de sopa de maisena", "meia xícara de açúcar", "sal a gosto" */
+const MEDIDAS=[['colher de sopa','colher(?:es)? (?:de )?sopa|colher(?:es)? sopa|c\\. ?s\\.|cs'],['colher de chá','colher(?:es)? (?:de )?cha|colherzinhas?|c\\. ?c\\.|cc'],['colher de sobremesa','colher(?:es)? (?:de )?sobremesa'],['colher','colher(?:es)?'],['xícara','xicaras?(?: de cha)?|xic\\.?'],['copo','copos?(?: americanos?| de requeijao)?'],['pitada','pitadas?'],['fio','fios?'],['dente','dentes?'],['maço','macos?'],['ramo','ramos?'],['folha','folhas?'],['fatia','fatias?'],['pedaço','pedacos?'],['punhado','punhados?'],['lata','latas?'],['pacote','pacotes?|pct'],['caixa','caixas?|cx'],['sachê','saches?'],['envelope','envelopes?'],['tablete','tabletes?'],['pote','potes?'],['vidro','vidros?'],['garrafa','garrafas?'],['bandeja','bandejas?'],['cabeça','cabecas?'],['dúzia','duzias?|dz'],['kg','kg|quilos?|kilos?'],['g','g|gramas?|gr'],['ml','ml|mililitros?'],['L','l|litros?|lt'],['un','unidades?|un|und|unid']];
+const MED_RE='(?:'+MEDIDAS.map(m=>m[1]).join('|')+')';
+const NUMW={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,doze:12,meio:.5,meia:.5,'um quarto':.25,'um terco':1/3,'dois tercos':2/3};
+const QW='(\\d+ \\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?|um quarto|um terco|dois tercos|uma|um|duas|dois|tres|quatro|cinco|seis|sete|oito|nove|dez|doze|meia|meio)';
+const FRAC='(?: e (meio|meia|1/2|um quarto|1/4|um terco|1/3))?';
+function qnum(s){if(s==null)return 0;s=String(s).trim();if(s in NUMW)return NUMW[s];let m=s.match(/^(\d+) (\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];m=s.match(/^(\d+)\/(\d+)$/);if(m)return m[1]/m[2];return parseFloat(s.replace(',','.'))||0}
+function medUn(s){if(!s)return null;s=s.trim();for(const [c,re] of MEDIDAS)if(new RegExp('^(?:'+re+')$').test(s))return c;return null}
+function parseMedida(t){
+  const o=String(t||'').trim().replace(/\s+/g,' ').replace(/^[-•*·]\s*/,'').replace(/\s*\((ch[aá]|sopa|sobremesa)\)/gi,' de $1');let n=o.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const cut=(a,b)=>o.slice(a,b).replace(/^(?:de|do|da|dos|das)\s+/i,'').replace(/[\s.,;:-]+$/,'').trim();
+  let gosto=null;const g=n.match(/\s*\(?\b(a gosto|q\.? ?b\.?|quanto baste)\)?\s*$/);if(g){gosto=g.index;n=n.slice(0,g.index);}
+  const end=gosto!=null?gosto:n.length;
+  let m=n.match(new RegExp('^'+QW+FRAC+' ?(?:('+MED_RE+')(?=\\s|$|\\.))?'+FRAC+'\\.?\\s*(?:de |do |da |dos |das )?'));
+  if(m&&m[0].trim()){const q=qnum(m[1])+qnum(m[2]||m[4]);const un=medUn(m[3]);const nome=cut(m[0].length,end);if(nome)return{nome,qtd:q||null,un:un||(q?'un':null),med:o.slice(0,m[0].length).trim().replace(/\s+(?:de|do|da)$/i,'')};}
+  m=n.match(new RegExp('^('+MED_RE+')(?=\\s)\\s*(?:de |do |da )?'));
+  if(m){const un=medUn(m[1]);const nome=cut(m[0].length,end);if(nome)return{nome,qtd:1,un,med:o.slice(0,m[0].length).trim()};}
+  m=n.slice(0,end).match(new RegExp('^(.+?)\\s+'+QW+FRAC+' ?(?:('+MED_RE+'))?$'));
+  if(m){const q=qnum(m[2])+qnum(m[3]);const un=medUn(m[4]);return{nome:cut(0,m[1].length),qtd:q||null,un:un||'un',med:o.slice(m[1].length).trim()}}
+  return{nome:cut(0,end)||o,qtd:null,un:gosto!=null?'a gosto':null,med:gosto!=null?'a gosto':''};
+}
+const cleanIng=n=>String(n||'').replace(/,?\s+\b(picad[oa]s?|ralad[oa]s?|fatiad[oa]s?|cozid[oa]s?|desfiad[oa]s?|amassad[oa]s?|derretid[oa]s?|peneirad[oa]s?|em (cubos|rodelas|tiras|pedaços|temperatura ambiente)|médi[oa]s?|grandes?|pequen[oa]s?|madur[oa]s?|fresc[oa]s?|sem (pele|sementes?|osso|casca)|para (untar|polvilhar|decorar|servir)|bem|opcional)\b.*$/i,'').trim()||n;
+const fmtMed=(q,un)=>{if(q==null)return un==='a gosto'?'a gosto':'';const i=Math.floor(q),f=q-i;const fr=Math.abs(f-.5)<.01?'½':Math.abs(f-.25)<.01?'¼':Math.abs(f-.75)<.01?'¾':Math.abs(f-1/3)<.02?'⅓':Math.abs(f-2/3)<.02?'⅔':f>0.001?String(+f.toFixed(2)).slice(1).replace('.',','):'';return((i?i:'')+(fr?(i?' ':'')+fr:''))||'0'};
+const UNPAN={kg:'kg',g:'g',L:'L',ml:'ml',un:'un','dúzia':'dz',pacote:'pct',caixa:'cx',lata:'lata'};
+function parseItem(t){const r=parseMedida(t);const nome=r.nome;if(r.un&&UNPAN[r.un])return{nome,qtd:r.qtd,un:UNPAN[r.un]};if(r.un&&r.un!=='a gosto')return{nome,qtd:null,un:null};return{nome,qtd:r.qtd,un:r.qtd!=null?'un':null}}
 const keyOf=n=>norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'item';
 const usoOf=n=>S.uso.find(x=>x.id===keyOf(n));
 function bumpUso(nome,ex={}){const id=keyOf(nome);const u=S.uso.find(x=>x.id===id)||{id,n:0};const o={...u,nome:u.nome||nome,n:(u.n||0)+1,last:Date.now()};for(const k in ex)if(ex[k]!=null&&ex[k]!=='')o[k]=k==='nc'?(u.nc||0)+1:ex[k];save('uso',o)}
@@ -1172,7 +1195,7 @@ $('#shop-merc').onchange=e=>{let v=e.target.value;if(v==='__novo'){sheet('Novo m
 function learnOrder(merc,F){const L=F.filter(x=>x.ordem).sort((a,b)=>a.ordem-b.ordem);if(L.length<2)return;const n=L.length;const id=keyOf(merc);const md=S.mercados.find(x=>x.id===id)||{id,nome:merc,sec:{},visitas:0};const sec={...(md.sec||{})};const first={};
   L.forEach((it,i)=>{const r=i/(n-1);const s=secOf(it.nome);if(first[s]==null)first[s]=r;const u=usoOf(it.nome)||{};bumpUso(it.nome,{posS:(u.posS||0)+r,posN:(u.posN||0)+1})});
   Object.entries(first).forEach(([s,r])=>{const v=sec[s]||{s:0,c:0};sec[s]={s:v.s+r,c:v.c+1}});save('mercados',{...md,nome:merc,sec,visitas:(md.visitas||0)+1})}
-$('#shop-add').onsubmit=e=>{e.preventDefault();const v=$('#shop-txt').value.trim();if(!v)return;$('#shop-txt').value='';v.split(/\s*[,;]\s*/).filter(Boolean).forEach(s=>addShop(s));$('#shop-txt').focus()};
+$('#shop-add').onsubmit=e=>{e.preventDefault();const v=$('#shop-txt').value.trim();if(!v)return;$('#shop-txt').value='';v.split(/\n|;|(?<!\d),|,(?!\d)/).map(s=>s.trim()).filter(Boolean).forEach(s=>addShop(s));$('#shop-txt').focus()};
 $('#c-compras').addEventListener('click',e=>{
   const k=e.target.closest('[data-sk]'),ed=e.target.closest('[data-sed]'),m=e.target.closest('[data-sm]'),pl=e.target.closest('[data-sp]'),a=e.target.closest('[data-sadd]');
   if(k){const t=S.compras.find(x=>x.id===k.dataset.sk);save('compras',{...t,feito:!t.feito,ordem:!t.feito?Date.now():null})}
@@ -1367,10 +1390,11 @@ $('#cm-prev').onclick=()=>{cicMes=ymShift(cicMes,-1);renderCiclo()};$('#cm-next'
 /* ================= ADICIONAR RÁPIDO ================= */
 function quickText(title,label,ph,cb,extra=''){sheet(title,`<form class="f"><label>${label}<input name="t" required maxlength="400" placeholder="${ph}" list="dl-itens" autocomplete="off"></label>${extra}<button class="btn" type="submit">Adicionar</button></form>`,async fd=>cb(fd))}
 $('#fab').onclick=()=>{if(!user){toast('Entrem na conta primeiro');return}
-  const A=[['out','Despesa'],['in','Receita'],['shop','Item de compra'],['task','Afazer de hoje'],['peso','Peso de hoje'],['walk','Iniciar caminhada']];if(S.remedios.length)A.push(['dose','Marcar remédio']);
+  const A=[['out','Despesa'],['in','Receita'],['shop','Item de compra'],['task','Afazer de hoje'],['peso','Peso de hoje'],['rec','Receita'],['walk','Iniciar caminhada']];if(S.remedios.length)A.push(['dose','Marcar remédio']);
   sheet('Adicionar rápido',`<div class="qgrid">${A.map(([k,l])=>`<button type="button" data-q="${k}">${l}</button>`).join('')}</div>`,null,x=>x.querySelector('.qgrid').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const k=b.dataset.q;
     if(k==='out'||k==='in')txForm(k);
-    else if(k==='shop')quickText('Item de compra','O que comprar? (pode separar por vírgula)','Ex.: 2 kg arroz, detergente',fd=>{fd.get('t').split(/\s*[,;]\s*/).filter(Boolean).forEach(s=>addShop(s));toast('Na lista de compras')});
+    else if(k==='rec')recipeForm();
+    else if(k==='shop')quickText('Item de compra','O que comprar? (pode separar por vírgula)','Ex.: 2 kg arroz, detergente',fd=>{fd.get('t').split(/\n|;|(?<!\d),|,(?!\d)/).map(s=>s.trim()).filter(Boolean).forEach(s=>addShop(s));toast('Na lista de compras')});
     else if(k==='task')quickText('Afazer de hoje','O que precisa ser feito?','Ex.: pagar a conta de luz',fd=>{save('tarefas',{txt:fd.get('t').trim(),data:today(),quem:fd.get('quem'),feito:false,criado:Date.now()});toast('Afazer adicionado')},`<div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Para quem</span>${seg('quem',WHO,'Casal')}</div>`);
     else if(k==='peso'){const L=pesos(me),l=L[L.length-1];sheet('Peso de hoje',`<form class="f"><div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Quem</span>${seg('quem',['João','Letícia'],me)}</div><label>Peso (kg)<input name="kg" inputmode="decimal" required placeholder="${l?'último: '+fkg(l.kg):'ex.: 72,4'}"></label><button class="btn" type="submit">Registrar</button></form>`,async fd=>{const kg=numDot(fd.get('kg'));if(kg<20||kg>350){toast('Confiram o peso');return false}const q=fd.get('quem');save('peso',{id:q+'_'+today(),quem:q,data:today(),kg:Math.round(kg*10)/10});toast('Peso registrado')})}
     else if(k==='walk'){closeSheet();saudeTab='cam';location.hash='saude';setTimeout(()=>startRec(),150)}
