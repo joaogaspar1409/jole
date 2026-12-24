@@ -145,13 +145,13 @@ button{cursor:pointer}
     <h2>Finanças</h2><span class="sp"></span>
     <div class="monthnav"><button id="m-prev" aria-label="Mês anterior">‹</button><span id="m-label"></span><button id="m-next" aria-label="Próximo mês">›</button></div>
   </div>
-  <form class="card addrow" id="fin-quick" style="margin:0 0 8px;align-items:center"><input id="fq-txt" list="dl-fdesc" autocomplete="off" placeholder="Lançar rápido: padaria 12,50 · uber 23 · +3200 salário" aria-label="Lançamento rápido: descrição e valor" aria-describedby="fq-hint"><button class="btn" type="submit">Lançar</button></form>
-  <p class="small mute" id="fq-hint" style="margin:0 0 12px">Escreva o que foi e o valor: o app descobre a categoria sozinho. Use + na frente para receitas.</p>
+  <form class="card addrow" id="fin-quick" style="margin:0 0 8px;align-items:center"><input id="fq-txt" list="dl-fdesc" autocomplete="off" placeholder="Lançar rápido: padaria 12,50 · uber 23 · +3200 salário (entrada)" aria-label="Lançamento rápido: descrição e valor" aria-describedby="fq-hint"><button class="btn" type="submit">Lançar</button></form>
+  <p class="small mute" id="fq-hint" style="margin:0 0 12px">Escreva o que foi e o valor: o app descobre a categoria sozinho. Use + na frente para entradas.</p>
   <datalist id="dl-fdesc"></datalist>
   <div class="kpis k3" id="fin-kpis"></div>
   <div class="grid fin2 sec">
     <div class="card">
-      <header class="row"><h3>Últimos 6 meses</h3><span class="sp"></span><div class="legend"><span><i style="background:var(--in)"></i>Receitas</span><span><i style="background:var(--out)"></i>Despesas</span></div></header>
+      <header class="row"><h3>Últimos 6 meses</h3><span class="sp"></span><div class="legend"><span><i style="background:var(--in)"></i>Entradas</span><span><i style="background:var(--out)"></i>Despesas</span></div></header>
       <div class="months" id="fin-months" role="img"></div>
     </div>
     <div class="card">
@@ -168,7 +168,7 @@ button{cursor:pointer}
     <div id="conta-list"></div>
   </div>
   <div class="sec card">
-    <header><h3>Lançamentos do mês</h3><span class="sp"></span><button class="btn sm ghost" id="add-in">+ Receita</button><button class="btn sm" id="add-out">+ Despesa</button></header>
+    <header><h3>Lançamentos do mês</h3><span class="sp"></span><button class="btn sm ghost" id="add-in">+ Entrada</button><button class="btn sm" id="add-out">+ Despesa</button></header>
     <div id="fin-list"></div>
   </div>
   <div class="sec">
@@ -609,11 +609,11 @@ function finMonth(ym){const t=S.fin.filter(x=>ymOf(x.data)===ym);const inc=t.fil
 function renderFin(){fillFinDl();
   $('#m-label').textContent=ymLabel(month);
   const {t,inc,out}=finMonth(month);const bal=inc-out;
-  $('#fin-kpis').innerHTML=[['Saldo do mês',brl(bal),bal<0?'var(--out)':'var(--in)'],['Receitas',brl(inc),'var(--in)'],['Despesas',brl(out),'var(--out)']].map(([l,v,c])=>`<div class="kpi"><span>${l}</span><b style="color:${c}">${v}</b></div>`).join('');
+  $('#fin-kpis').innerHTML=[['Saldo do mês',brl(bal),bal<0?'var(--out)':'var(--in)'],['Entradas',brl(inc),'var(--in)'],['Despesas',brl(out),'var(--out)']].map(([l,v,c])=>`<div class="kpi"><span>${l}</span><b style="color:${c}">${v}</b></div>`).join('');
   const ms=[...Array(6)].map((_,i)=>ymShift(month,i-5)).map(ym=>({ym,...finMonth(ym)}));
   const mx=Math.max(1,...ms.map(m=>Math.max(m.inc,m.out)));
-  $('#fin-months').setAttribute('aria-label','Receitas e despesas dos últimos 6 meses: '+ms.map(m=>ymLabel(m.ym)+', receitas '+brl(m.inc)+' e despesas '+brl(m.out)).join('; '));
-  $('#fin-months').innerHTML=ms.map(m=>`<div class="mcol${m.ym===month?' cur':''}" title="${esc(ymLabel(m.ym))}: receitas ${brl(m.inc)}, despesas ${brl(m.out)}"><div class="mbars"><i style="height:${m.inc/mx*100}%;background:var(--in)"></i><i style="height:${m.out/mx*100}%;background:var(--out)"></i></div><small>${new Date(...m.ym.split('-').map((v,i)=>i?v-1:+v),1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small></div>`).join('');
+  $('#fin-months').setAttribute('aria-label','Entradas e despesas dos últimos 6 meses: '+ms.map(m=>ymLabel(m.ym)+', entradas '+brl(m.inc)+' e despesas '+brl(m.out)).join('; '));
+  $('#fin-months').innerHTML=ms.map(m=>`<div class="mcol${m.ym===month?' cur':''}" title="${esc(ymLabel(m.ym))}: entradas ${brl(m.inc)}, despesas ${brl(m.out)}"><div class="mbars"><i style="height:${m.inc/mx*100}%;background:var(--in)"></i><i style="height:${m.out/mx*100}%;background:var(--out)"></i></div><small>${new Date(...m.ym.split('-').map((v,i)=>i?v-1:+v),1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small></div>`).join('');
   const outs=t.filter(x=>x.tipo==='out');const byCat={};outs.forEach(x=>byCat[x.cat||'Outros']=(byCat[x.cat||'Outros']||0)+(+x.valor||0));
   const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);const cmx=Math.max(1,...cats.map(c=>c[1]));
   $('#fin-cats').innerHTML=cats.length?cats.map(([c,v])=>`<div><span>${esc(c)}</span><span class="bar"><i style="width:${v/cmx*100}%;background:${CAT_COL[CAT_OUT.indexOf(c)%CAT_COL.length]||'#8a8f86'}"></i></span><b class="small">${brl(v)}</b></div>`).join(''):'<p class="mute small">Nenhuma despesa neste mês.</p>';
@@ -628,7 +628,7 @@ function renderFin(){fillFinDl();
 function txForm(tipo,x){
   x=x||{tipo,data:today(),quem:me,cat:tipo==='in'?'Salário':'Mercado'};tipo=x.tipo;
   const cats=tipo==='in'?CAT_IN:CAT_OUT;
-  sheet((x.id?'Editar ':'Nova ')+(tipo==='in'?'receita':'despesa'),`<form class="f">
+  sheet((x.id?'Editar ':'Nova ')+(tipo==='in'?'entrada':'despesa'),`<form class="f">
     <label>Valor (R$)<input name="valor" inputmode="decimal" required placeholder="0,00" value="${x.valor!=null?esc(String(x.valor).replace('.',',')):''}"></label>
     ${x.id?'':'<div class="pills" id="tx-sug"></div>'}
     <label>Descrição<input name="desc" maxlength="80" list="dl-desc" placeholder="${tipo==='in'?'Ex.: salário da escola':'Ex.: feira do sábado'}" value="${esc(x.desc)}"></label>
@@ -654,8 +654,8 @@ function guessCat(desc,tipo){const k=norm(desc);if(!k)return null;const H=S.fin.
 function parseLanc(t){t=String(t||'').trim();if(!t)return null;let tipo='out';if(/^\+/.test(t)||/\b(recebi|salario|entrou)\b/.test(norm(t)))tipo='in';t=t.replace(/^[+-]\s*/,'');
   const all=[...t.matchAll(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d\w])/gi)];const m=all[all.length-1];if(!m)return null;
   const valor=/\.\d{3}/.test(m[1])?num(m[1]):numDot(m[1]);const desc=(t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).replace(/r\$/i,'').replace(/\s+/g,' ').trim();
-  const cat=guessCat(desc,tipo)||(tipo==='in'?'Outros':'Outros');return{tipo,valor,desc:desc?desc[0].toUpperCase()+desc.slice(1):(tipo==='in'?'Receita':'Despesa'),cat}}
-$('#fq-txt').addEventListener('input',e=>{const l=parseLanc(e.target.value);$('#fq-hint').textContent=l&&l.valor?`${l.tipo==='in'?'Receita':'Despesa'} · ${l.desc} · ${l.cat} · ${brl(l.valor)} · ${me}`:'Escreva o que foi e o valor: o app descobre a categoria sozinho. Use + na frente para receitas.'});
+  const cat=guessCat(desc,tipo)||(tipo==='in'?'Outros':'Outros');return{tipo,valor,desc:desc?desc[0].toUpperCase()+desc.slice(1):(tipo==='in'?'Entrada':'Despesa'),cat}}
+$('#fq-txt').addEventListener('input',e=>{const l=parseLanc(e.target.value);$('#fq-hint').textContent=l&&l.valor?`${l.tipo==='in'?'Entrada':'Despesa'} · ${l.desc} · ${l.cat} · ${brl(l.valor)} · ${me}`:'Escreva o que foi e o valor: o app descobre a categoria sozinho. Use + na frente para entradas.'});
 $('#fin-quick').onsubmit=async e=>{e.preventDefault();const l=parseLanc($('#fq-txt').value);if(!l||!l.valor){toast('Escrevam a descrição e o valor, ex.: padaria 12,50');return}
   const d=month===ymOf(today())?today():month+'-15';const o={...l,data:d,quem:me};await save('fin',o);$('#fq-txt').value='';$('#fq-hint').textContent='Lançado: '+o.desc+' · '+o.cat+' · '+brl(o.valor)+'. Para corrigir, toque no ✎ do lançamento.';toast('Lançado em '+o.cat)};
 function fillFinDl(){const el=$('#dl-fdesc');const k=S.fin.length;if(el.dataset.k==k)return;el.dataset.k=k;const c={};S.fin.filter(f=>!f.conta&&f.desc).forEach(f=>{const n=norm(f.desc);c[n]=c[n]||{n:0,d:f.desc,v:f.valor};c[n].n++});el.innerHTML=Object.values(c).sort((a,b)=>b.n-a.n).slice(0,60).map(x=>`<option value="${esc(x.d)} ${esc(String(x.v).replace('.',','))}"></option>`).join('')}
@@ -1390,7 +1390,7 @@ $('#cm-prev').onclick=()=>{cicMes=ymShift(cicMes,-1);renderCiclo()};$('#cm-next'
 /* ================= ADICIONAR RÁPIDO ================= */
 function quickText(title,label,ph,cb,extra=''){sheet(title,`<form class="f"><label>${label}<input name="t" required maxlength="400" placeholder="${ph}" list="dl-itens" autocomplete="off"></label>${extra}<button class="btn" type="submit">Adicionar</button></form>`,async fd=>cb(fd))}
 $('#fab').onclick=()=>{if(!user){toast('Entrem na conta primeiro');return}
-  const A=[['out','Despesa'],['in','Receita'],['shop','Item de compra'],['task','Afazer de hoje'],['peso','Peso de hoje'],['rec','Receita'],['walk','Iniciar caminhada']];if(S.remedios.length)A.push(['dose','Marcar remédio']);
+  const A=[['out','Despesa'],['in','Entrada de dinheiro'],['shop','Item de compra'],['task','Afazer de hoje'],['peso','Peso de hoje'],['rec','Receita'],['walk','Iniciar caminhada']];if(S.remedios.length)A.push(['dose','Marcar remédio']);
   sheet('Adicionar rápido',`<div class="qgrid">${A.map(([k,l])=>`<button type="button" data-q="${k}">${l}</button>`).join('')}</div>`,null,x=>x.querySelector('.qgrid').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const k=b.dataset.q;
     if(k==='out'||k==='in')txForm(k);
     else if(k==='rec')recipeForm();
@@ -1452,7 +1452,7 @@ function renderHome(){
     S.remedios.length?`<a class="card hc" href="#remedios" style="color:inherit;text-decoration:none">${ico(dz.some(x=>x.hr<hmN)?'var(--out)':'#7a5c9e','<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.2 8.6l5.6 7.8"/>')}<div class="sp"><h3>${dz.length?dz.length+' dose'+(dz.length>1?'s':'')+' para tomar hoje':'Remédios de hoje em dia'}</h3><div class="small mute">${dz.slice(0,2).map(x=>esc(x.hr+' '+x.r.nome+' ('+x.r.quem+')')).join(' · ')||'Tudo tomado ✓'}</div></div></a>`:'',
     `<a class="card hc" href="#peso" style="color:inherit;text-decoration:none">${ico(me==='João'?'var(--jo)':'var(--le)','<path d="M5 7h14l-1.5 13h-11z"/><path d="M9 11a3 3 0 0 1 6 0M12 11l1.5-1.5"/>')}<div class="sp"><h3>${lw?fkg(lw.kg)+' kg':'Peso de '+me}</h3><div class="small mute">${lw?esc(me)+' · '+esc(dayName(lw.data)):'Registre o peso de hoje'}</div></div></a>`
   ].join('');
-  const feed=[...S.fin.map(x=>({t:x.upd,h:`<b>${esc(x.quem||'Casal')}</b> lançou ${x.tipo==='in'?'receita':'despesa'} de ${brl(x.valor)} · ${esc(x.desc||x.cat)}`})),...S.livros.map(b=>({t:b.upd,h:`<b>${esc(b.quem)}</b> ${b.status==='lido'?'terminou':b.status==='quero'?'quer ler':'está em '+bpct(b)+'% de'} <i>${esc(b.titulo)}</i>`})),...S.trilhas.map(w=>({t:w.upd,h:`<b>${esc((w.quem||[]).join(' e '))}</b> caminhou ${(+w.dist||0).toFixed(1).replace('.',',')} km · ${esc(w.nome)}`})),...S.proj.map(p=>({t:p.upd,h:`Projeto <b>${esc(p.nome)}</b>: ${brl(p.guardado)} de ${brl(p.meta)}`}))].sort((a,b)=>b.t-a.t).slice(0,8);
+  const feed=[...S.fin.map(x=>({t:x.upd,h:`<b>${esc(x.quem||'Casal')}</b> lançou ${x.tipo==='in'?'entrada':'despesa'} de ${brl(x.valor)} · ${esc(x.desc||x.cat)}`})),...S.livros.map(b=>({t:b.upd,h:`<b>${esc(b.quem)}</b> ${b.status==='lido'?'terminou':b.status==='quero'?'quer ler':'está em '+bpct(b)+'% de'} <i>${esc(b.titulo)}</i>`})),...S.trilhas.map(w=>({t:w.upd,h:`<b>${esc((w.quem||[]).join(' e '))}</b> caminhou ${(+w.dist||0).toFixed(1).replace('.',',')} km · ${esc(w.nome)}`})),...S.proj.map(p=>({t:p.upd,h:`Projeto <b>${esc(p.nome)}</b>: ${brl(p.guardado)} de ${brl(p.meta)}`}))].sort((a,b)=>b.t-a.t).slice(0,8);
   $('#home-feed').innerHTML=feed.length?feed.map(f=>`<div class="tx"><div class="sp">${f.h}</div><span class="small mute">${new Date(f.t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</span></div>`).join(''):`<div class="empty">${ready?'Tudo pronto para começar. Escolham uma aba lá embaixo.':'Carregando…'}</div>`;
 }
 
