@@ -58,7 +58,7 @@ button{cursor:pointer}
 .greet p{margin:6px 0 0;opacity:.9;text-shadow:0 1px 8px rgba(0,0,0,.4)}
 </style>
 <div class="top">
-  <img id="hero-photo" src="capa.jpg" alt="João e Letícia" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%">
+  <img id="hero-photo" alt="João e Letícia" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%">
   <div id="hero-shade" style="position:absolute;inset:0;background:linear-gradient(rgba(20,50,30,.35),rgba(20,50,30,.05) 40%,rgba(20,50,30,.6))"></div>
   <svg class="hero" style="visibility:hidden" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
@@ -87,6 +87,7 @@ button{cursor:pointer}
   </div>
   <div class="greet"><h1 id="greet-t">O nosso canto</h1><p id="greet-s">Finanças, leituras e caminhadas do João e da Letícia</p></div>
 </div>
+<script>try{var V=JSON.parse(localStorage.getItem('jole-vis')||'{}');document.getElementById('hero-photo').src=(V.capa&&V.capa.u)||'capa.jpg';if(V.icone&&V.icone.u)document.getElementById('top-icon').src=V.icone.u;if(V.frase)document.getElementById('greet-s').textContent=V.frase}catch(e){document.getElementById('hero-photo').src='capa.jpg'}</script>
 
 <style>
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -184,9 +185,9 @@ button{cursor:pointer}
 .cover .pct{position:absolute;right:8px;top:8px;background:rgba(10,20,14,.78);color:#fff;font:700 13px Sora,system-ui,sans-serif;border-radius:99px;padding:3px 9px}
 .book h3{font-size:15px;margin:10px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .book .bar{height:7px;margin-top:6px}
-.tabs{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:99px;width:max-content;max-width:100%;overflow-x:auto}
-.tabs button{flex:none;border:0;background:none;border-radius:99px;min-height:38px;padding:0 14px;font-weight:700;white-space:nowrap}
-@media(max-width:600px){.sec.row>.tabs{width:100%}}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--card);padding:4px;border-radius:20px;width:max-content;max-width:100%}
+.tabs button{flex:1 1 auto;border:0;background:none;border-radius:16px;min-height:44px;padding:4px 14px;font-weight:700;white-space:nowrap;color:var(--ink)}
+@media(max-width:600px){.sec.row>.tabs{width:100%}.sec.row>.tabs button{padding:4px 10px}}
 .tabs button[aria-pressed=true]{background:var(--forest);color:#fff}
 </style>
 <section id="v-leituras" class="view" hidden>
@@ -273,7 +274,8 @@ svg.chart{width:100%;height:190px;display:block}
 
   <div id="c-receitas" hidden>
     <div class="row" style="margin-bottom:12px"><input id="rec-q" type="search" placeholder="Buscar receita ou ingrediente" aria-label="Buscar receita" style="flex:1;font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:14px;min-height:46px;padding:10px 12px;color:var(--ink)"><button class="btn sun" id="add-rec">+ Receita</button></div>
-    <p class="small mute" style="margin:0 0 12px">O banco de vocês: cada receita marcada para café, almoço, lanche ou jantar entra no sorteio do cardápio.</p>
+    <div class="tabs" id="rec-tabs" style="margin-bottom:10px"></div>
+    <p class="small mute" id="rec-info" style="margin:0 0 12px"></p>
     <div class="grid recs" id="rec-list"></div>
   </div>
 
@@ -500,13 +502,13 @@ const CONFIG_OK=!!(firebaseConfig&&firebaseConfig.apiKey&&!/COLE/i.test(firebase
 let FB=null;
 if(CONFIG_OK){const app=initializeApp(firebaseConfig);if(CFG.RECAPTCHA_KEY){try{initializeAppCheck(app,{provider:CFG.RECAPTCHA_TIPO==='v3'?new ReCaptchaV3Provider(CFG.RECAPTCHA_KEY):new ReCaptchaEnterpriseProvider(CFG.RECAPTCHA_KEY),isTokenAutoRefreshEnabled:true})}catch(e){console.warn(e)}}let fs;try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){fs=initializeFirestore(app,{})}FB={app,auth:getAuth(app),fs};try{FB.ai=getAI(app,{backend:new GoogleAIBackend()})}catch(e){console.warn(e)}}
 /* receita pela IA (Gemini via Firebase AI Logic) */
-async function iaReceita(nome){
+async function iaReceita(nome,especial){
   if(!FB||!FB.ai)throw new Error('sem-ia');
   const prompt=`Você ajuda um casal brasileiro a cadastrar receitas caseiras e saudáveis. Receita: "${nome}".
 Responda APENAS com JSON neste formato:
 {"ingredientes":[{"nome":"nome simples do ingrediente, sem quantidade, como aparece no mercado","qtd":"quantidade para 2 pessoas"}],"modo":"modo de preparo em passos numerados curtos, um por linha","refeicoes":["c","a","l","j"]}
 Em "refeicoes" use só as letras que combinam: c = café da manhã, a = almoço, l = lanche, j = jantar.
-Não inclua sal, água, azeite ou óleo como ingrediente. Se a receita não for saudável, sugira a versão mais leve dela.`;
+Não inclua sal, água, azeite ou óleo como ingrediente. ${especial?'É um prato especial, para uma ocasião diferente: mantenha a receita tradicional, caprichada, sem trocar por versão light.':'Se a receita não for saudável, sugira a versão mais leve dela.'}`;
   const modelos=[...new Set([CFG.IA_MODELO||'gemini-3.8-flash','gemini-3.8-flash','gemini-3.5-flash-lite','gemini-helium'])];let err;
   for(const m of modelos){try{const md=getGenerativeModel(FB.ai,{model:m,generationConfig:{responseMimeType:'application/json',temperature:.4}});const r=await md.generateContent(prompt);const t=r.response.text();const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));return j}catch(e){err=err||e;console.warn(m,e);if(/app.?check|recaptcha|quota|429|API has not been used|not enabled/i.test(String(e&&e.message)))break}}
   throw err;
@@ -1027,7 +1029,7 @@ function missing(r){const P=pantryNames();return (r.ing||[]).filter(g=>!String(g
 const recOf=n=>S.receitas.find(x=>x.nome===n);
 const menuOf=d=>S.cardapio.find(x=>x.id===d)||{id:d,data:d};
 function pick(slot,avoid){
-  const all=S.receitas.filter(r=>(r.m||'').includes(slot));if(!all.length)return null;const P=all.filter(r=>!avoid.includes(r.nome));const pool=P.length?P:all;
+  const all=S.receitas.filter(r=>!r.especial&&(r.m||'').includes(slot));if(!all.length)return null;const P=all.filter(r=>!avoid.includes(r.nome));const pool=P.length?P:all;
   const w=pool.map(r=>{const n=(r.ing||[]).length;const f=n?missing(r).length/n:0;return .12+(1-f)**2*3});let x=Math.random()*w.reduce((a,b)=>a+b,0);
   for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i].nome}return pool[0].nome;
 }
@@ -1044,35 +1046,41 @@ $('#menu-days').addEventListener('click',e=>{const b=e.target.closest('[data-md]
 $('#menu-meals').addEventListener('click',async e=>{
   const re=e.target.closest('[data-mre]'),ed=e.target.closest('[data-med]');const m={...menuOf(menuDia)};
   if(re){const s=re.dataset.mre;const n=pick(s,[...recentNames(menuDia),...SLOTS.map(([t])=>m[t]).filter(Boolean)]);if(!n){noRec(s);return}m[s]=n;await save('cardapio',m)}
-  if(ed){const s=ed.dataset.med;const lb=SLOTS.find(x=>x[0]===s)[1];sheet(lb+' · '+dayName(menuDia),`<form class="f"><label>Prato<input name="p" maxlength="90" value="${esc(m[s])}" placeholder="Ex.: salada com frango"></label><label class="row" style="color:var(--ink);font-weight:600"><input type="checkbox" name="rec" style="min-height:auto;width:20px;height:20px"> Guardar também no banco de receitas</label><div class="row"><button type="button" class="btn ghost" id="mc-clr">Limpar</button><span class="sp"></span><button class="btn" type="submit">Salvar</button></div></form>`,async fd=>{const v=fd.get('p').trim();if(fd.get('rec')&&v&&!recOf(v))await save('receitas',{nome:v,m:s,ing:[]});return save('cardapio',{...m,[s]:v})},x=>x.querySelector('#mc-clr').onclick=async()=>{await save('cardapio',{...m,[s]:''});closeSheet()})}
+  if(ed){const s=ed.dataset.med;const lb=SLOTS.find(x=>x[0]===s)[1];sheet(lb+' · '+dayName(menuDia),`<form class="f">${S.receitas.filter(r=>r.especial).length?`<div class="sugl" style="margin-top:0">★ Escolher um prato especial</div><div class="pills" id="mc-esp">${S.receitas.filter(r=>r.especial).sort((a,b)=>a.nome.localeCompare(b.nome)).map(r=>`<button type="button" class="pill" style="border:0;padding:6px 12px" data-n="${esc(r.nome)}">★ ${esc(r.nome)}</button>`).join('')}</div>`:''}<label>Prato<input name="p" maxlength="90" value="${esc(m[s])}" placeholder="Ex.: salada com frango"></label><label class="row" style="color:var(--ink);font-weight:600"><input type="checkbox" name="rec" style="min-height:auto;width:20px;height:20px"> Guardar também no banco de receitas</label><div class="row"><button type="button" class="btn ghost" id="mc-clr">Limpar</button><span class="sp"></span><button class="btn" type="submit">Salvar</button></div></form>`,async fd=>{const v=fd.get('p').trim();if(fd.get('rec')&&v&&!recOf(v))await save('receitas',{nome:v,m:s,ing:[]});return save('cardapio',{...m,[s]:v})},x=>{x.querySelector('#mc-clr').onclick=async()=>{await save('cardapio',{...m,[s]:''});closeSheet()};const ce=x.querySelector('#mc-esp');if(ce)ce.onclick=async ev=>{const b=ev.target.closest('[data-n]');if(!b)return;await save('cardapio',{...m,[s]:b.dataset.n});closeSheet();toast('★ '+b.dataset.n+' no cardápio')}})}
 });
-const noRec=s=>{toast(s?'Nenhuma receita marcada para '+SLOTS.find(x=>x[0]===s)[1].toLowerCase():'Cadastrem receitas para poder sortear');casaTab='receitas';renderCasa()};
-$('#menu-day').onclick=async()=>{if(!S.receitas.length)return noRec();await save('cardapio',genDay(menuDia,false));toast('Cardápio sorteado')};
-$('#menu-week').onclick=()=>{if(!S.receitas.length)return noRec();const has=[...Array(7)].some((_,i)=>SLOTS.some(([s])=>menuOf(dShift(menuDia,i))[s]));const run=async only=>{for(let i=0;i<7;i++)await save('cardapio',genDay(dShift(menuDia,i),only));toast('Semana montada a partir de '+dayName(menuDia).toLowerCase())};if(!has)return run(false);sheet('Gerar semana',`<form class="f"><p style="margin:0">Alguns dias desta semana já têm pratos. O que fazer?</p><div class="row"><button type="button" class="btn ghost" id="gw-e">Preencher só os vazios</button><button class="btn" type="submit">Sortear tudo de novo</button></div></form>`,()=>run(false),x=>x.querySelector('#gw-e').onclick=async()=>{closeSheet();await run(true)})};
+const noRec=s=>{if(!S.receitas.filter(r=>!r.especial).length&&S.receitas.length){toast('Só há pratos especiais: cadastrem receitas do dia a dia para o sorteio');casaTab='receitas';recTab='dia';renderCasa();return}toast(s?'Nenhuma receita marcada para '+SLOTS.find(x=>x[0]===s)[1].toLowerCase():'Cadastrem receitas para poder sortear');casaTab='receitas';renderCasa()};
+$('#menu-day').onclick=async()=>{if(!S.receitas.filter(r=>!r.especial).length)return noRec();await save('cardapio',genDay(menuDia,false));toast('Cardápio sorteado')};
+$('#menu-week').onclick=()=>{if(!S.receitas.filter(r=>!r.especial).length)return noRec();const has=[...Array(7)].some((_,i)=>SLOTS.some(([s])=>menuOf(dShift(menuDia,i))[s]));const run=async only=>{for(let i=0;i<7;i++)await save('cardapio',genDay(dShift(menuDia,i),only));toast('Semana montada a partir de '+dayName(menuDia).toLowerCase())};if(!has)return run(false);sheet('Gerar semana',`<form class="f"><p style="margin:0">Alguns dias desta semana já têm pratos. O que fazer?</p><div class="row"><button type="button" class="btn ghost" id="gw-e">Preencher só os vazios</button><button class="btn" type="submit">Sortear tudo de novo</button></div></form>`,()=>run(false),x=>x.querySelector('#gw-e').onclick=async()=>{closeSheet();await run(true)})};
 $('#menu-miss').onclick=async()=>{const set=new Set();for(let i=0;i<7;i++){const m=menuOf(dShift(menuDia,i));SLOTS.forEach(([s])=>{const r=recOf(m[s]);if(r)missing(r).forEach(x=>set.add(x))})}const have=S.compras.filter(x=>!x.feito).map(x=>norm(x.nome));const add=[...set].filter(x=>!have.includes(norm(x)));for(const n of add)addShop(n,true);toast(add.length?add.length+' itens adicionados à lista':'Nada novo para comprar')};
 
 /* banco de receitas */
+let recTab='dia';
 function renderRecipes(){
-  const q=norm($('#rec-q').value);const L=S.receitas.filter(r=>!q||norm(r.nome).includes(q)||(r.ing||[]).some(i=>norm(i).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome));
-  $('#rec-list').innerHTML=L.length?L.map(r=>{const mi=missing(r);const n=(r.ing||[]).length;return`<button class="card rcard" data-rec="${esc(r.id)}"><h3>${esc(r.nome)}</h3><div class="row" style="gap:6px">${SLOTS.filter(([s])=>(r.m||'').includes(s)).map(([,l])=>`<span class="chip c">${l}</span>`).join('')}</div>${n?`<div class="small mute">${esc(r.ing.join(', '))}</div><div class="small" style="color:${mi.length?'var(--out)':'var(--in)'}">${mi.length?'Falta: '+esc(mi.join(', ')):'Tudo em casa'}</div>`:'<div class="small mute">Sem ingredientes cadastrados</div>'}</button>`}).join(''):`<div class="card empty" style="grid-column:1/-1">${S.receitas.length?'Nenhuma receita encontrada.':'Ainda não há receitas. Cadastrem os pratos saudáveis que vocês gostam de fazer, com os ingredientes, e o cardápio passa a sorteá-los.'}</div>`;
+  const nE=S.receitas.filter(r=>r.especial).length;subTabs($('#rec-tabs'),[['dia','Dia a dia · '+(S.receitas.length-nE)],['esp','★ Especiais · '+nE],['todas','Todas']],recTab);
+  $('#rec-info').textContent=recTab==='esp'?'Pratos para quando quiserem fazer algo diferente: não entram no sorteio do cardápio, mas dá para escolher um para qualquer dia.':recTab==='dia'?'Receitas do dia a dia: as marcadas para café, almoço, lanche ou jantar entram no sorteio do cardápio.':'Todas as receitas de vocês.';
+  const q=norm($('#rec-q').value);const L=S.receitas.filter(r=>(recTab==='todas'||(recTab==='esp')===!!r.especial)).filter(r=>!q||norm(r.nome).includes(q)||(r.ing||[]).some(i=>norm(i).includes(q))).sort((a,b)=>a.nome.localeCompare(b.nome));
+  $('#rec-list').innerHTML=L.length?L.map(r=>{const mi=missing(r);const n=(r.ing||[]).length;return`<button class="card rcard" data-rec="${esc(r.id)}"${r.especial?' style="border-top:5px solid var(--sun)"':''}><h3>${r.especial?'★ ':''}${esc(r.nome)}</h3>${r.ocasiao?`<div class="small" style="color:var(--sunT)">${esc(r.ocasiao)}</div>`:''}<div class="row" style="gap:6px">${SLOTS.filter(([s])=>(r.m||'').includes(s)).map(([,l])=>`<span class="chip c">${l}</span>`).join('')}</div>${n?`<div class="small mute">${esc(r.ing.join(', '))}</div><div class="small" style="color:${mi.length?'var(--out)':'var(--in)'}">${mi.length?'Falta: '+esc(mi.join(', ')):'Tudo em casa'}</div>`:'<div class="small mute">Sem ingredientes cadastrados</div>'}</button>`}).join(''):`<div class="card empty" style="grid-column:1/-1">${S.receitas.length?'Nenhuma receita encontrada.':(recTab==='esp'?'Nenhum prato especial ainda. Toquem em + Receita e marquem "Prato especial".':'Ainda não há receitas. Cadastrem os pratos saudáveis que vocês gostam de fazer, com os ingredientes, e o cardápio passa a sorteá-los.')}</div>`;
 }
 function recipeForm(r){
-  r=r||{m:'',ing:[]};
+  r=r||{m:'',ing:[],especial:recTab==='esp'};
   sheet(r.id?'Editar receita':'Nova receita',`<form class="f">
     <label>Nome da receita<input name="nome" required maxlength="90" value="${esc(r.nome)}" placeholder="Ex.: omelete de legumes"></label>
     <button type="button" class="btn sm sun" id="rc-ia" style="justify-self:start">✨ Preencher com IA</button>
     <p class="small mute" id="rc-ia-st" style="margin:-4px 0 0" hidden></p>
+    <label class="row" style="color:var(--ink);font-weight:700;gap:10px"><input type="checkbox" name="especial" ${r.especial?'checked':''} style="min-height:auto;width:24px;height:24px"> ★ Prato especial <span class="small mute" style="font-weight:400">(não entra no sorteio)</span></label>
+    <label id="rc-oc" ${r.especial?'':'hidden'}>Ocasião (opcional)<input name="ocasiao" maxlength="60" value="${esc(r.ocasiao)}" placeholder="Ex.: aniversário, almoço de domingo, visita"></label>
     <div class="f" style="gap:5px"><span class="small mute" style="font-weight:700">Serve para</span>${mseg('m',SLOTS.map(x=>x[0]),(r.m||'').split(''),SLOTS.map(x=>x[1]))}</div>
     <label>Ingredientes<textarea name="ing" rows="4" placeholder="Um por linha ou separados por vírgula. Para trocas use / ou "ou": banana/maçã">${esc((r.ing||[]).join('\n'))}</textarea></label>
     <label>Modo de preparo (opcional)<textarea name="modo" rows="4" maxlength="2000">${esc(r.modo)}</textarea></label>
     <div class="row">${r.id?'<button type="button" class="btn ghost" id="rc-del">Excluir</button>':''}<span class="sp"></span><button class="btn" type="submit">Salvar</button></div>
-  </form>`,async fd=>{const m=fd.get('m').split('|').join('');if(!m){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim()})},x=>{const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id));
+  </form>`,async fd=>{const esp=!!fd.get('especial');const m=fd.get('m').split('|').join('');if(!m&&!esp){toast('Marquem ao menos uma refeição');return false}const ing=fd.get('ing').split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);return save('receitas',{...r,nome:fd.get('nome').trim(),m,ing,modo:fd.get('modo').trim(),especial:esp,ocasiao:esp?(fd.get('ocasiao')||'').trim():''})},x=>{
+    x.querySelector('input[name=especial]').addEventListener('change',e=>x.querySelector('#rc-oc').hidden=!e.target.checked);const d=x.querySelector('#rc-del');if(d)d.onclick=()=>confirmSheet('Excluir a receita "'+r.nome+'"?','Excluir',()=>del('receitas',r.id));
     const bt=x.querySelector('#rc-ia'),st=x.querySelector('#rc-ia-st');
     bt.onclick=async()=>{const nome=x.querySelector('input[name=nome]').value.trim();if(!nome){toast('Escrevam o nome da receita primeiro');return}
       const ing=x.querySelector('textarea[name=ing]'),modo=x.querySelector('textarea[name=modo]');
       if((ing.value.trim()||modo.value.trim())&&!bt.dataset.ok){bt.dataset.ok=1;st.hidden=false;st.textContent='Os campos já têm texto. Toquem de novo para substituir.';return}
       bt.disabled=true;st.hidden=false;st.textContent='Pensando na receita…';
-      try{const j=await iaReceita(nome);const L=(j.ingredientes||[]).filter(i=>i&&i.nome);
+      try{const j=await iaReceita(nome,x.querySelector('input[name=especial]').checked);const L=(j.ingredientes||[]).filter(i=>i&&i.nome);
         ing.value=L.map(i=>String(i.nome).trim()).join('\n');
         const q=L.filter(i=>i.qtd).map(i=>'• '+String(i.qtd).trim()+' de '+String(i.nome).trim()).join('\n');
         modo.value=(q?'Ingredientes (2 pessoas):\n'+q+'\n\n':'')+'Modo de preparo:\n'+String(j.modo||'').trim();
@@ -1084,6 +1092,7 @@ function recipeForm(r){
 }
 $('#add-rec').onclick=()=>recipeForm();
 $('#rec-q').oninput=renderRecipes;
+$('#rec-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){recTab=b.dataset.k;renderRecipes()}});
 $('#rec-list').addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(b)recipeForm(S.receitas.find(x=>x.id===b.dataset.rec))});
 
 /* despensa e compras: quantidades + aprendizado do que mais usam */
@@ -1370,10 +1379,16 @@ $('#fab').onclick=()=>{if(!user){toast('Entrem na conta primeiro');return}
 /* ================= PERSONALIZAR ================= */
 const visual=()=>S.config.find(x=>x.id==='visual')||{id:'visual'};
 let lastVis='';
-function applyVisual(){const v=visual();const key=[v.capa,v.icone,v.frase].join('|');if(key===lastVis)return;lastVis=key;
-  const hp=$('#hero-photo');if(v.capa){hp.dataset.fid=v.capa;hp.src=foto(v.capa)}else{delete hp.dataset.fid;hp.src='capa.jpg'}
-  const ti=$('#top-icon');if(v.icone){ti.dataset.fid=v.icone;ti.src=foto(v.icone);loadFoto(v.icone).then(u=>{$('#lk-icon').href=u;$('#lk-apple').href=u})}else{delete ti.dataset.fid;ti.src='icon-192.png';$('#lk-icon').href='icon-192.png';$('#lk-apple').href='apple-touch-icon.png'}
-  $('#greet-s').textContent=v.frase||'Finanças, leituras e caminhadas do João e da Letícia';}
+const visGet=()=>{try{return JSON.parse(localStorage.getItem('jole-vis')||'{}')}catch(e){return{}}};
+const visSet=o=>{try{localStorage.setItem('jole-vis',JSON.stringify(o))}catch(e){try{localStorage.setItem('jole-vis',JSON.stringify({...o,capa:null}))}catch(e2){}}};
+function applyVisual(){if(!ready)return;const v=visual();const key=[v.capa,v.icone,v.frase].join('|');if(key===lastVis)return;lastVis=key;const C=visGet();
+  const hp=$('#hero-photo');
+  if(v.capa){if(C.capa&&C.capa.id===v.capa){if(hp.src!==C.capa.u)hp.src=C.capa.u}else loadFoto(v.capa).then(u=>{if(u===PIX)return;hp.src=u;const c=visGet();c.capa={id:v.capa,u};visSet(c)})}
+  else{if(!/capa\.jpg$/.test(hp.src))hp.src='capa.jpg';if(C.capa){C.capa=null;visSet(C)}}
+  const ti=$('#top-icon');
+  if(v.icone){const setI=u=>{ti.src=u;$('#lk-icon').href=u;$('#lk-apple').href=u};if(C.icone&&C.icone.id===v.icone)setI(C.icone.u);else loadFoto(v.icone).then(u=>{if(u===PIX)return;setI(u);const c=visGet();c.icone={id:v.icone,u};visSet(c)})}
+  else{ti.src='icon-192.png';$('#lk-icon').href='icon-192.png';$('#lk-apple').href='apple-touch-icon.png';if(C.icone){C.icone=null;visSet(C)}}
+  const fr=v.frase||'Finanças, leituras e caminhadas do João e da Letícia';$('#greet-s').textContent=fr;const c2=visGet();if(c2.frase!==(v.frase||'')){c2.frase=v.frase||'';visSet(c2)}}
 async function iconPack(id){const u=await loadFoto(id);const im=new Image();im.src=u;await im.decode();
   for(const [n,s] of [['icon-512.png',512],['icon-192.png',192],['apple-touch-icon.png',180]]){const c=document.createElement('canvas');c.width=c.height=s;const g=c.getContext('2d');const m=Math.min(im.width,im.height);g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,s,s);const b=await new Promise(r=>c.toBlob(r,'image/png'));const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}}
 function cfgForm(){const v=visual();
